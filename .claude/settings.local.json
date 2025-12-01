@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo check:*)",
+      "Bash(dir:*)",
+      "Bash(env)",
+      "Bash(npm run check)",
+      "WebSearch"
+    ],
+    "deny": [],
+    "ask": []
+  }
+}

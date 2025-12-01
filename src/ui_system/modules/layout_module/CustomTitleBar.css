@@ -1,0 +1,64 @@
+.custom-titlebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 32px;
+  background-color: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(10px);
+  color: #333333;
+  padding: 0 12px;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1000;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-app-region: drag;
+  app-region: drag;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.titlebar-title {
+  flex: 1;
+  font-size: 12px;
+  font-weight: 500;
+  padding-left: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+  color: #666666;
+}
+
+.titlebar-controls {
+  display: flex;
+  gap: 4px;
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+.titlebar-button {
+  width: 36px;
+  height: 24px;
+  border: none;
+  background: transparent;
+  color: #666666;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  border-radius: 4px;
+}
+
+.titlebar-button:hover {
+  background-color: rgba(0, 0, 0, 0.08);
+}
+
+.titlebar-button.close:hover {
+  background-color: #e81123;
+  color: #ffffff;
+}
+
+.titlebar-button svg {
+  pointer-events: none;
+}

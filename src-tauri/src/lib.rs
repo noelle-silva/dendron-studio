@@ -1,0 +1,100 @@
+//! # Tauri 应用库
+//!
+//! 桌面应用的库入口，负责：
+//! - 导出子系统模块
+//! - 提供应用运行函数
+//! - 注册所有 Tauri Commands
+
+// 防止在 Windows Release 构建时出现控制台窗口
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+pub mod persistence_system;
+pub mod request_system;
+
+use persistence_system::{migration_manager, db_connection, path_resolver};
+use std::path::PathBuf;
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    // 获取应用数据目录 - 使用项目目录下的 app_data 文件夹
+    let current_dir = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+
+    // 如果当前目录是 src-tauri，则退回到父目录
+    let project_root = if current_dir.ends_with("src-tauri") {
+        current_dir.parent().unwrap_or(&current_dir).to_path_buf()
+    } else {
+        current_dir
+    };
+
+    let app_data_dir = project_root.join("app_data");
+
+    // 确保应用数据目录存在
+    if let Err(e) = std::fs::create_dir_all(&app_data_dir) {
+        eprintln!("创建应用数据目录失败: {}", e);
+        std::process::exit(1);
+    }
+
+    // 初始化路径解析器
+    if let Err(e) = path_resolver::init_app_data_dir(app_data_dir.clone()) {
+        eprintln!("初始化路径解析器失败: {}", e);
+        std::process::exit(1);
+    }
+
+    // 数据库文件路径
+    let db_path = app_data_dir.join("app.db");
+
+    // 初始化数据库连接池
+    if let Err(e) = db_connection::init_pool(db_path) {
+        eprintln!("初始化数据库连接池失败: {}", e);
+        std::process::exit(1);
+    }
+
+    // 初始化数据库（创建表结构）
+    if let Err(e) = migration_manager::initialize_database() {
+        eprintln!("数据库初始化失败: {}", e);
+        std::process::exit(1);
+    }
+
+    tauri::Builder::default()
+        // 注册 persistence_system 的 Commands
+        .invoke_handler(tauri::generate_handler![
+            // 基础数据库操作
+            persistence_system::tauri_bridge::db_read,
+            persistence_system::tauri_bridge::db_create,
+            persistence_system::tauri_bridge::db_update,
+            persistence_system::tauri_bridge::db_delete,
+            // 基础文件操作
+            persistence_system::tauri_bridge::file_write,
+            persistence_system::tauri_bridge::file_read,
+            persistence_system::tauri_bridge::file_delete,
+            // AI 提供商管理
+            persistence_system::tauri_bridge::create_ai_provider,
+            persistence_system::tauri_bridge::get_ai_providers,
+            persistence_system::tauri_bridge::update_ai_provider,
+            persistence_system::tauri_bridge::delete_ai_provider,
+            // AI 角色管理
+            persistence_system::tauri_bridge::create_ai_role,
+            persistence_system::tauri_bridge::get_ai_roles,
+            persistence_system::tauri_bridge::update_ai_role,
+            persistence_system::tauri_bridge::delete_ai_role,
+            // AI 聊天管理
+            persistence_system::tauri_bridge::create_conversation,
+            persistence_system::tauri_bridge::get_conversations_by_role,
+            persistence_system::tauri_bridge::get_conversation,
+            persistence_system::tauri_bridge::update_conversation_title,
+            persistence_system::tauri_bridge::delete_conversation,
+            persistence_system::tauri_bridge::get_messages,
+            persistence_system::tauri_bridge::upload_chat_image,
+            persistence_system::tauri_bridge::upload_avatar,
+            persistence_system::tauri_bridge::get_image_path,
+            persistence_system::tauri_bridge::delete_chat_image,
+            // request_system 的 Commands
+            request_system::tauri_bridge::send_chat_message,
+            request_system::tauri_bridge::send_chat_message_stream,
+            request_system::tauri_bridge::send_conversation_message,
+            request_system::tauri_bridge::send_conversation_message_stream,
+            request_system::tauri_bridge::get_available_models,
+        ])
+        .run(tauri::generate_context!())
+        .expect("启动 Tauri 应用时出错");
+}

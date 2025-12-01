@@ -1,0 +1,375 @@
+// Tauri Bridge - 对外接口
+
+use serde_json::{json, Value};
+use tauri::command;
+use base64::Engine as _;
+use crate::persistence_system::{
+    error_handler::PersistenceError,
+    db_models::{QueryCondition, Protocol, ConversationInfo, Message},
+    query_builder, query_executor, file_manager, transaction_manager, chat_manager,
+};
+
+// ============= 基础数据库接口 =============
+
+#[command]
+pub fn db_read(table: String, conditions: Vec<QueryCondition>) -> Result<Vec<Value>, String> {
+    let sql = query_builder::build_select(&table, &conditions)
+        .map_err(|e| e.to_string())?;
+
+    let params: Vec<Value> = conditions.iter().map(|c| c.value.clone()).collect();
+
+    query_executor::execute_query(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn db_create(table: String, data: Value) -> Result<i64, String> {
+    let (sql, params) = query_builder::build_insert(&table, &data)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_insert(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn db_update(table: String, id: i64, data: Value) -> Result<usize, String> {
+    let (sql, params) = query_builder::build_update(&table, id, &data)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn db_delete(table: String, id: i64) -> Result<usize, String> {
+    let sql = query_builder::build_delete(&table, id)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())
+}
+
+// ============= 基础文件接口 =============
+
+#[command]
+pub fn file_write(file_type: String, file_name: String, data: Vec<u8>) -> Result<String, String> {
+    file_manager::save_file(&file_type, &file_name, &data)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn file_read(relative_path: String) -> Result<Vec<u8>, String> {
+    file_manager::load_file(&relative_path)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn file_delete(relative_path: String) -> Result<(), String> {
+    file_manager::remove_file(&relative_path)
+        .map_err(|e| e.to_string())
+}
+
+// ============= AI 供应商管理接口 =============
+
+#[command]
+pub fn create_ai_provider(
+    name: String,
+    base_url: String,
+    protocol: String,
+    api_key: String,
+) -> Result<i64, String> {
+    Protocol::from_string(&protocol)
+        .ok_or_else(|| format!("Invalid protocol: {}", protocol))?;
+
+    let now = chrono::Utc::now().timestamp();
+
+    let (sql, params) = query_builder::build_insert(
+        "ai_providers",
+        &json!({
+            "name": name,
+            "base_url": base_url,
+            "protocol": protocol,
+            "api_key": api_key,
+            "is_active": 1,
+            "created_at": now,
+            "updated_at": now
+        }),
+    ).map_err(|e| e.to_string())?;
+
+    query_executor::execute_insert(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn get_ai_providers(active_only: bool) -> Result<Vec<Value>, String> {
+    let sql = if active_only {
+        "SELECT * FROM ai_providers WHERE is_active = 1".to_string()
+    } else {
+        "SELECT * FROM ai_providers".to_string()
+    };
+
+    query_executor::execute_query(&sql, &[])
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn update_ai_provider(
+    id: i64,
+    name: Option<String>,
+    base_url: Option<String>,
+    protocol: Option<String>,
+    api_key: Option<String>,
+    is_active: Option<bool>,
+) -> Result<usize, String> {
+    let mut updates = json!({});
+
+    if let Some(n) = name {
+        updates["name"] = json!(n);
+    }
+    if let Some(u) = base_url {
+        updates["base_url"] = json!(u);
+    }
+    if let Some(p) = protocol {
+        Protocol::from_string(&p)
+            .ok_or_else(|| format!("Invalid protocol: {}", p))?;
+        updates["protocol"] = json!(p);
+    }
+    if let Some(k) = api_key {
+        updates["api_key"] = json!(k);
+    }
+    if let Some(a) = is_active {
+        updates["is_active"] = json!(if a { 1 } else { 0 });
+    }
+
+    updates["updated_at"] = json!(chrono::Utc::now().timestamp());
+
+    let (sql, params) = query_builder::build_update("ai_providers", id, &updates)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn delete_ai_provider(id: i64) -> Result<usize, String> {
+    let sql = query_builder::build_delete("ai_providers", id)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())
+}
+
+// ============= AI 角色管理接口 =============
+
+#[command]
+pub fn create_ai_role(
+    name: String,
+    system_prompt: String,
+    provider_id: i64,
+    model: String,
+    temperature: Option<f32>,
+    max_tokens: Option<i32>,
+    avatar_path: Option<String>,
+) -> Result<i64, String> {
+    let now = chrono::Utc::now().timestamp();
+
+    let (sql, params) = query_builder::build_insert(
+        "ai_roles",
+        &json!({
+            "name": name,
+            "system_prompt": system_prompt,
+            "avatar_path": avatar_path,
+            "provider_id": provider_id,
+            "model": model,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+            "is_active": 1,
+            "created_at": now,
+            "updated_at": now
+        }),
+    ).map_err(|e| e.to_string())?;
+
+    query_executor::execute_insert(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn get_ai_roles(active_only: bool) -> Result<Vec<Value>, String> {
+    let sql = if active_only {
+        "SELECT * FROM ai_roles WHERE is_active = 1".to_string()
+    } else {
+        "SELECT * FROM ai_roles".to_string()
+    };
+
+    query_executor::execute_query(&sql, &[])
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn update_ai_role(
+    id: i64,
+    name: Option<String>,
+    system_prompt: Option<String>,
+    provider_id: Option<i64>,
+    model: Option<String>,
+    temperature: Option<f32>,
+    max_tokens: Option<i32>,
+    avatar_path: Option<String>,
+    is_active: Option<bool>,
+) -> Result<usize, String> {
+    let mut updates = json!({});
+
+    if let Some(n) = name {
+        updates["name"] = json!(n);
+    }
+    if let Some(s) = system_prompt {
+        updates["system_prompt"] = json!(s);
+    }
+    if let Some(p) = provider_id {
+        updates["provider_id"] = json!(p);
+    }
+    if let Some(m) = model {
+        updates["model"] = json!(m);
+    }
+    if let Some(t) = temperature {
+        updates["temperature"] = json!(t);
+    }
+    if let Some(mt) = max_tokens {
+        updates["max_tokens"] = json!(mt);
+    }
+    if let Some(a) = avatar_path {
+        updates["avatar_path"] = json!(a);
+    }
+    if let Some(active) = is_active {
+        updates["is_active"] = json!(if active { 1 } else { 0 });
+    }
+
+    updates["updated_at"] = json!(chrono::Utc::now().timestamp());
+
+    let (sql, params) = query_builder::build_update("ai_roles", id, &updates)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn delete_ai_role(id: i64) -> Result<usize, String> {
+    let sql = query_builder::build_delete("ai_roles", id)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())
+}
+
+// ============= AI 聊天管理接口 =============
+
+/// 创建新会话
+#[command]
+pub fn create_conversation(
+    role_id: i64,
+    title: Option<String>,
+) -> Result<i64, String> {
+    chat_manager::create_conversation(role_id, title)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取指定角色的所有会话
+#[command]
+pub fn get_conversations_by_role(role_id: i64) -> Result<Vec<ConversationInfo>, String> {
+    chat_manager::get_conversations_by_role(role_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取单个会话详情
+#[command]
+pub fn get_conversation(conversation_id: i64) -> Result<ConversationInfo, String> {
+    chat_manager::get_conversation(conversation_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新会话标题
+#[command]
+pub fn update_conversation_title(
+    conversation_id: i64,
+    title: String,
+) -> Result<(), String> {
+    chat_manager::update_conversation_title(conversation_id, title)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除会话
+#[command]
+pub fn delete_conversation(conversation_id: i64) -> Result<(), String> {
+    chat_manager::delete_conversation(conversation_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取会话的所有消息
+#[command]
+pub fn get_messages(conversation_id: i64) -> Result<Vec<Message>, String> {
+    chat_manager::get_messages(conversation_id)
+        .map_err(|e| e.to_string())
+}
+
+// ============= 图片管理接口 =============
+
+/// 上传聊天图片
+///
+/// # 参数
+/// - `image_data`: 图片的 base64 编码字符串
+/// - `extension`: 文件扩展名（如 "jpg", "png"）
+///
+/// # 返回
+/// - 图片的相对路径
+#[command]
+pub fn upload_chat_image(image_data: String, extension: String) -> Result<String, String> {
+    // 解码 base64
+    let data = base64::engine::general_purpose::STANDARD.decode(&image_data)
+        .map_err(|e| format!("Failed to decode base64: {}", e))?;
+
+    crate::persistence_system::image_manager::save_chat_image(&data, &extension)
+        .map_err(|e| e.to_string())
+}
+
+/// 上传角色头像
+///
+/// # 参数
+/// - `image_data`: 图片的 base64 编码字符串
+/// - `extension`: 文件扩展名（如 "jpg", "png"）
+///
+/// # 返回
+/// - 图片的相对路径
+#[command]
+pub fn upload_avatar(image_data: String, extension: String) -> Result<String, String> {
+    // 解码 base64
+    let data = base64::engine::general_purpose::STANDARD.decode(&image_data)
+        .map_err(|e| format!("Failed to decode base64: {}", e))?;
+
+    crate::persistence_system::image_manager::save_avatar(&data, &extension)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取图片的完整路径（用于前端显示）
+///
+/// # 参数
+/// - `relative_path`: 图片的相对路径
+///
+/// # 返回
+/// - 图片的绝对路径
+#[command]
+pub fn get_image_path(relative_path: String) -> Result<String, String> {
+    crate::persistence_system::image_manager::get_image_full_path(&relative_path)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除聊天图片
+///
+/// # 参数
+/// - `relative_path`: 图片的相对路径
+#[command]
+pub fn delete_chat_image(relative_path: String) -> Result<(), String> {
+    crate::persistence_system::image_manager::delete_chat_image(&relative_path)
+        .map_err(|e| e.to_string())
+}
+

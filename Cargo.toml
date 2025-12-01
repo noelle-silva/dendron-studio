@@ -1,0 +1,20 @@
+[workspace]
+members = ["src-tauri"]
+resolver = "2"
+
+# 测试用可执行文件配置
+[package]
+name = "tauri_atomic_coding_standard_tests"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "test_persistence"
+path = "src-tauri/main_test_persistence.rs"
+
+[[bin]]
+name = "test_request"
+path = "src-tauri/main.rs"
+
+[dependencies]
+# 用于测试脚本的依赖

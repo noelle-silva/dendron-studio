@@ -1,0 +1,198 @@
+/* 消息内容样式 */
+.message-content {
+  line-height: 1.6;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* katex.css已在index.html中加载，不需要@import */
+
+/* 隐藏MathML（仅用于屏幕阅读器） */
+.message-content .katex-mathml {
+  display: none;
+}
+
+/* 引入 Highlight.js 样式 */
+@import 'highlight.js/styles/github-dark.css';
+
+/* Markdown 基础样式 */
+.message-content h1,
+.message-content h2,
+.message-content h3,
+.message-content h4,
+.message-content h5,
+.message-content h6 {
+  margin-top: 16px;
+  margin-bottom: 8px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.message-content h1 {
+  font-size: 2em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.message-content h2 {
+  font-size: 1.5em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.message-content h3 {
+  font-size: 1.25em;
+}
+
+.message-content p {
+  margin-top: 0;
+  margin-bottom: 10px;
+}
+
+.message-content p:last-child {
+  margin-bottom: 0;
+}
+
+.message-content ul,
+.message-content ol {
+  padding-left: 2em;
+  margin-bottom: 8px;
+}
+
+.message-content li {
+  margin-bottom: 4px;
+}
+
+.message-content blockquote {
+  border-left: 4px solid #dfe2e5;
+  padding-left: 16px;
+  margin-left: 0;
+  color: #6a737d;
+}
+
+.message-content a {
+  color: #0366d6;
+  text-decoration: none;
+}
+
+.message-content a:hover {
+  text-decoration: underline;
+}
+
+.message-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 4px;
+  margin: 8px 0;
+}
+
+.message-content table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 8px 0;
+}
+
+.message-content table th,
+.message-content table td {
+  border: 1px solid #dfe2e5;
+  padding: 6px 13px;
+}
+
+.message-content table th {
+  background-color: #f6f8fa;
+  font-weight: 600;
+}
+
+.message-content table tr:nth-child(2n) {
+  background-color: #f6f8fa;
+}
+
+/* 代码块样式 */
+.message-content pre {
+  background-color: #1e1e1e;
+  border-radius: 6px;
+  padding: 16px;
+  overflow-x: auto;
+  margin: 8px 0;
+  position: relative;
+}
+
+.message-content code {
+  background-color: rgba(175, 184, 193, 0.2);
+  border-radius: 3px;
+  padding: 0.2em 0.4em;
+  font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+  font-size: 85%;
+}
+
+.message-content pre code {
+  background-color: transparent;
+  padding: 0;
+  color: #e6edf3;
+  display: block;
+}
+
+/* 复制按钮样式 */
+.copy-button {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 8px;
+  background-color: #238636;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.message-content pre:hover .copy-button {
+  opacity: 1;
+}
+
+.copy-button:hover {
+  background-color: #2ea043;
+}
+
+.copy-button:active {
+  background-color: #1a7f37;
+}
+
+/* Mermaid 图表样式 */
+.message-content .mermaid {
+  background-color: white;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 16px 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* 水平分割线 */
+.message-content hr {
+  border: none;
+  border-top: 1px solid #e1e4e8;
+  margin: 16px 0;
+}
+
+/* 任务列表 */
+.message-content input[type='checkbox'] {
+  margin-right: 8px;
+}
+
+/* KaTeX 数学公式样式 */
+.message-content .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.message-content .katex-error {
+  color: #c9302c;
+  background-color: #fef0f0;
+  padding: 2px 4px;
+  border-radius: 3px;
+  font-family: monospace;
+}

@@ -1,0 +1,148 @@
+// 数据库数据模型定义
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+// 通用查询条件
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QueryCondition {
+    pub field: String,
+    pub operator: QueryOperator,
+    pub value: Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum QueryOperator {
+    Eq,      // =
+    Ne,      // !=
+    Gt,      // >
+    Gte,     // >=
+    Lt,      // <
+    Lte,     // <=
+    Like,    // LIKE
+    In,      // IN
+}
+
+impl QueryOperator {
+    pub fn to_sql(&self) -> &str {
+        match self {
+            QueryOperator::Eq => "=",
+            QueryOperator::Ne => "!=",
+            QueryOperator::Gt => ">",
+            QueryOperator::Gte => ">=",
+            QueryOperator::Lt => "<",
+            QueryOperator::Lte => "<=",
+            QueryOperator::Like => "LIKE",
+            QueryOperator::In => "IN",
+        }
+    }
+}
+
+// 查询结果（通用 JSON）
+pub type QueryResult = Vec<Value>;
+
+// 文件元数据
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileMetadata {
+    pub id: Option<i64>,
+    pub path: String,
+    pub size: i64,
+    pub mime_type: String,
+    pub created_at: i64,
+}
+
+// ============= AI 配置数据模型 =============
+
+// 协议枚举
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Protocol {
+    #[serde(rename = "openai")]
+    OpenAI,
+    #[serde(rename = "anthropic")]
+    Anthropic,
+    #[serde(rename = "gemini")]
+    Gemini,
+}
+
+impl Protocol {
+    pub fn to_string(&self) -> String {
+        match self {
+            Protocol::OpenAI => "openai".to_string(),
+            Protocol::Anthropic => "anthropic".to_string(),
+            Protocol::Gemini => "gemini".to_string(),
+        }
+    }
+
+    pub fn from_string(s: &str) -> Option<Self> {
+        match s {
+            "openai" => Some(Protocol::OpenAI),
+            "anthropic" => Some(Protocol::Anthropic),
+            "gemini" => Some(Protocol::Gemini),
+            _ => None,
+        }
+    }
+}
+
+// AI 供应商
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AiProvider {
+    pub id: Option<i64>,
+    pub name: String,
+    pub base_url: String,
+    pub protocol: Protocol,
+    pub api_key: String,
+    pub is_active: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// AI 角色
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AiRole {
+    pub id: Option<i64>,
+    pub name: String,
+    pub system_prompt: String,
+    pub avatar_path: Option<String>,
+    pub provider_id: i64,
+    pub model: String,
+    pub temperature: Option<f32>,
+    pub max_tokens: Option<i32>,
+    pub is_active: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// ============= AI 聊天数据模型 =============
+
+// 会话
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Conversation {
+    pub id: Option<i64>,
+    pub role_id: i64,
+    pub title: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// 会话信息（包含角色名称）
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConversationInfo {
+    pub id: i64,
+    pub role_id: i64,
+    pub role_name: String,
+    pub title: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// 消息
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Message {
+    pub id: Option<i64>,
+    pub conversation_id: i64,
+    pub role: String,  // "user" or "assistant"
+    pub content: String,
+    pub image_paths: Option<Vec<String>>,
+    pub created_at: i64,
+}
