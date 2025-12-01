@@ -45,7 +45,7 @@ export function AppTopBar() {
           sx={{ flexGrow: 1 }}
           data-tauri-drag-region
         >
-          Tauri 应用框架
+          Dendron Studio
         </Typography>
         <Box sx={{ display: 'flex', gap: 0.5 }}>
           <IconButton

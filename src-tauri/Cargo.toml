@@ -1,10 +1,10 @@
 [package]
-name = "tauri_atomic_coding_standard"
+name = "dendron_studio"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "tauri_atomic_coding_standard_lib"
+name = "dendron_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

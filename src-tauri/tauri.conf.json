@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Tauri Atomic Coding Standard",
+  "productName": "Dendron Studio",
   "version": "0.1.0",
-  "identifier": "com.tauri.atomic-coding-standard",
+  "identifier": "com.dendron.studio",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:5173",
@@ -15,7 +15,7 @@
   "app": {
     "windows": [
       {
-        "title": "Tauri Atomic Coding Standard",
+        "title": "Dendron Studio",
         "width": 1200,
         "height": 800,
         "minWidth": 800,

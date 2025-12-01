@@ -15,7 +15,7 @@
 //! ## 预期结果
 //! 所有操作成功执行，数据正确存储和查询
 
-use tauri_atomic_coding_standard_lib::{persistence_system};
+use dendron_studio_lib::{persistence_system};
 use persistence_system::{
     db_connection, migration_manager, chat_manager,
 };

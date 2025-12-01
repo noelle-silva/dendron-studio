@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    tauri_atomic_coding_standard_lib::run()
+    dendron_studio_lib::run()
 }

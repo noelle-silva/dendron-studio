@@ -12,7 +12,7 @@
 //! cargo test test_request_stream --test test_request_stream -- --nocapture
 //! ```
 
-use tauri_atomic_coding_standard_lib::request_system;
+use dendron_studio_lib::request_system;
 use futures::StreamExt;
 
 #[tokio::test]

@@ -26,14 +26,14 @@ export function HomePage() {
         }}
       >
         <Typography variant="h3" gutterBottom>
-          欢迎使用 Tauri 应用框架
+          欢迎使用 Dendron Studio
         </Typography>
         <Typography variant="body1" color="text.secondary" paragraph>
-          这是一个通用的 Tauri 应用框架，基于 React + TypeScript + MUI 构建。
+          这是一个基于 Dendron 理念的笔记与知识管理工作室，基于 React + TypeScript + MUI 构建。
         </Typography>
         <Typography variant="body1" color="text.secondary" paragraph>
-          该框架提供了完整的模块化基础设施，包括路由管理、状态管理、主题系统、布局组件等，
-          让你可以快速构建高质量的桌面应用。
+          Dendron Studio 提供了强大的笔记组织能力和 AI 集成功能，
+          帮助你构建个人知识体系，提升思考和创作效率。
         </Typography>
         <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
           从左侧导航栏可以访问不同的页面。

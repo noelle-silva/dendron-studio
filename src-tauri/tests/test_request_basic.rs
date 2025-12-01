@@ -12,7 +12,7 @@
 //! cargo test test_request_basic --test test_request_basic -- --nocapture
 //! ```
 
-use tauri_atomic_coding_standard_lib::request_system;
+use dendron_studio_lib::request_system;
 
 #[tokio::test]
 async fn test_basic_request() {

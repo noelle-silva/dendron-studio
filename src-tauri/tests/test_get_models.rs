@@ -11,7 +11,7 @@
 //! cargo test test_get_models --test test_get_models -- --nocapture
 //! ```
 
-use tauri_atomic_coding_standard_lib::request_system;
+use dendron_studio_lib::request_system;
 
 #[tokio::test]
 async fn test_get_models() {
