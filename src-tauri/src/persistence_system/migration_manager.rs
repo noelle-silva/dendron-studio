@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 6;
+const CURRENT_VERSION: i64 = 9;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -60,6 +60,9 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         4 => apply_migration_v4(conn)?,
         5 => apply_migration_v5(conn)?,
         6 => apply_migration_v6(conn)?,
+        7 => apply_migration_v7(conn)?,
+        8 => apply_migration_v8(conn)?,
+        9 => apply_migration_v9(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -452,6 +455,96 @@ fn apply_migration_v6(conn: &rusqlite::Connection) -> Result<(), PersistenceErro
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_recursive_conversations_updated ON recursive_conversations(updated_at)",
         [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 7 迁移：创建快捷键配置表
+fn apply_migration_v7(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 创建快捷键配置表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS keyboard_shortcuts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            action TEXT NOT NULL UNIQUE,
+            key_combination TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    // 插入默认的操作记录（快捷键为空）
+    let now = chrono::Utc::now().timestamp();
+    let default_actions = vec![
+        "toggle_selected_node",
+        "toggle_context_path",
+        "toggle_all_nodes",
+        "create_child_draft",
+        "create_sibling_draft",
+    ];
+
+    for action in default_actions {
+        conn.execute(
+            "INSERT INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
+             VALUES (?1, NULL, ?2, ?3)",
+            rusqlite::params![action, now, now],
+        )?;
+    }
+
+    Ok(())
+}
+
+// 版本 8 迁移：清理旧的快捷键操作，统一为 toggle 操作
+fn apply_migration_v8(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 删除旧的分开的 expand/collapse 操作
+    let old_actions = vec![
+        "expand_selected_node",
+        "collapse_selected_node",
+        "expand_context_path",
+        "collapse_context_path",
+    ];
+
+    for action in old_actions {
+        conn.execute(
+            "DELETE FROM keyboard_shortcuts WHERE action = ?1",
+            [action],
+        )?;
+    }
+
+    // 确保新的 toggle 操作存在
+    let now = chrono::Utc::now().timestamp();
+    let new_actions = vec![
+        "toggle_selected_node",
+        "toggle_context_path",
+    ];
+
+    for action in new_actions {
+        // 使用 INSERT OR IGNORE 避免重复插入
+        conn.execute(
+            "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
+             VALUES (?1, NULL, ?2, ?3)",
+            rusqlite::params![action, now, now],
+        )?;
+    }
+
+    Ok(())
+}
+
+// 版本 9 迁移：将 expand_all_nodes 和 collapse_all_nodes 合并为 toggle_all_nodes
+fn apply_migration_v9(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 删除旧的分开的 expand_all/collapse_all 操作
+    conn.execute(
+        "DELETE FROM keyboard_shortcuts WHERE action IN ('expand_all_nodes', 'collapse_all_nodes')",
+        [],
+    )?;
+
+    // 添加新的 toggle_all_nodes 操作
+    let now = chrono::Utc::now().timestamp();
+    conn.execute(
+        "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
+         VALUES ('toggle_all_nodes', NULL, ?1, ?2)",
+        rusqlite::params![now, now],
     )?;
 
     Ok(())

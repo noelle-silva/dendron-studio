@@ -11,10 +11,12 @@ import { SimpleChatPage } from '@/pages/SimpleChatPage';
 import { RecursiveChatPage } from '@/pages/RecursiveChatPage';
 import chatReducer from '@/store/chatSlice';
 import recursiveChatReducer from '@/store/recursiveChatSlice';
+import keyboardShortcutsReducer from '@/store/keyboardShortcutsSlice';
 
 // 注册 Redux slice
 registerSlice('chat', { reducer: chatReducer });
 registerSlice('recursiveChat', { reducer: recursiveChatReducer });
+registerSlice('keyboardShortcuts', { reducer: keyboardShortcutsReducer });
 
 // 注册路由
 registerRoutes([

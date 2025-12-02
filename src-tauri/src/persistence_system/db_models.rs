@@ -180,3 +180,15 @@ pub struct RecursiveNode {
     pub expanded: bool,
     pub created_at: i64,
 }
+
+// ============= 快捷键配置数据模型 =============
+
+// 快捷键配置
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct KeyboardShortcut {
+    pub id: Option<i64>,
+    pub action: String,
+    pub key_combination: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}

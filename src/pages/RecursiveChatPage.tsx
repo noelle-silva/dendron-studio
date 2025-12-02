@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef } from 'react';
+import { useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Box, Paper, IconButton, Tooltip, Button, Fab } from '@mui/material';
 import { Add as AddIcon, Menu as MenuIcon } from '@mui/icons-material';
@@ -22,6 +22,8 @@ import {
   loadNodes,
   setSelectedNode,
   addNode,
+  batchUpdateNodeExpanded,
+  updateNodeExpanded,
 } from '@/store/recursiveChatSlice';
 import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChatSlice';
 import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNodeComponent';
@@ -29,6 +31,10 @@ import { DraftNodeComponent } from '@/components/recursive-chat/DraftNodeCompone
 import { ContextPathViewer } from '@/components/recursive-chat/ContextPathViewer';
 import { calculateTreeLayout } from '@/utils/treeLayout';
 import { findNextNodeInDirection } from '@/utils/treeNavigation';
+import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { getContextPath, getAllNodeIds, getSiblingNodeIds } from '@/utils/keyboardUtils';
+import { loadShortcuts } from '@/store/keyboardShortcutsSlice';
+import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
 
 const nodeTypes: NodeTypes = {
   recursiveNode: RecursiveNodeComponent,
@@ -55,6 +61,7 @@ export function RecursiveChatPage() {
   // 加载会话列表
   useEffect(() => {
     loadConversationsList();
+    loadKeyboardShortcuts();
   }, []);
 
   const loadConversationsList = async () => {
@@ -63,6 +70,16 @@ export function RecursiveChatPage() {
       dispatch(loadConversations(convs));
     } catch (error) {
       console.error('Failed to load conversations:', error);
+    }
+  };
+
+  // 加载快捷键配置
+  const loadKeyboardShortcuts = async () => {
+    try {
+      const shortcuts = await invoke<KeyboardShortcut[]>('get_all_keyboard_shortcuts');
+      dispatch(loadShortcuts(shortcuts));
+    } catch (error) {
+      console.error('Failed to load keyboard shortcuts:', error);
     }
   };
 
@@ -244,6 +261,123 @@ export function RecursiveChatPage() {
     dispatch(addNode(draftNode));
     dispatch(setSelectedNode(draftNodeId));
   };
+
+  // 创建同级草稿节点
+  const handleAddSiblingDraft = () => {
+    if (!selectedNodeId) {
+      alert('请先选中一个节点');
+      return;
+    }
+
+    if (!currentConversationId) {
+      alert('请先创建会话');
+      return;
+    }
+
+    const selectedNode = stateNodes[selectedNodeId];
+    if (!selectedNode) return;
+
+    // 创建草稿节点，父节点与当前选中节点相同
+    const draftNodeId = `draft-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const draftNode: RecursiveNode = {
+      id: draftNodeId,
+      conversation_id: currentConversationId,
+      parent_id: selectedNode.parent_id, // 与选中节点共享父节点
+      role: 'draft',
+      content: '',
+      expanded: true,
+      created_at: Date.now() / 1000,
+    };
+
+    dispatch(addNode(draftNode));
+    dispatch(setSelectedNode(draftNodeId));
+  };
+
+  // 批量更新节点展开状态并同步到数据库
+  const batchUpdateExpandedState = useCallback(async (nodeIds: string[], expanded: boolean) => {
+    // 更新 Redux 状态
+    dispatch(batchUpdateNodeExpanded({ ids: nodeIds, expanded }));
+
+    // 批量更新数据库
+    try {
+      await Promise.all(
+        nodeIds.map(id =>
+          invoke('update_recursive_node_expanded', {
+            nodeId: id,
+            expanded,
+          })
+        )
+      );
+    } catch (error) {
+      console.error('Failed to update node expanded state:', error);
+    }
+  }, [dispatch]);
+
+  // 快捷键处理器
+  const keyboardHandlers = useMemo(() => ({
+    // 切换选中节点展开/收起
+    toggle_selected_node: () => {
+      if (!selectedNodeId) return;
+      const node = stateNodes[selectedNodeId];
+      if (!node) return;
+
+      const newExpanded = !node.expanded;
+      dispatch(updateNodeExpanded({ id: selectedNodeId, expanded: newExpanded }));
+      invoke('update_recursive_node_expanded', { nodeId: selectedNodeId, expanded: newExpanded });
+    },
+
+    // 切换上下文通路展开/收起
+    toggle_context_path: () => {
+      if (!selectedNodeId) return;
+      const pathNodeIds = getContextPath(selectedNodeId, stateNodes);
+
+      // 检查通路中是否有收起的节点
+      const hasCollapsed = pathNodeIds.some(id => !stateNodes[id]?.expanded);
+
+      // 如果有收起的节点,则全部展开;否则全部收起
+      if (hasCollapsed) {
+        const nodesToExpand = pathNodeIds.filter(id => !stateNodes[id]?.expanded);
+        if (nodesToExpand.length > 0) {
+          batchUpdateExpandedState(nodesToExpand, true);
+        }
+      } else {
+        const nodesToCollapse = pathNodeIds.filter(id => stateNodes[id]?.expanded);
+        if (nodesToCollapse.length > 0) {
+          batchUpdateExpandedState(nodesToCollapse, false);
+        }
+      }
+    },
+
+    // 切换所有节点展开/收起
+    toggle_all_nodes: () => {
+      const allNodeIds = getAllNodeIds(stateNodes);
+
+      // 检查是否有收起的节点
+      const hasCollapsed = allNodeIds.some(id => !stateNodes[id]?.expanded);
+
+      // 如果有收起的节点,则全部展开;否则全部收起
+      if (hasCollapsed) {
+        const nodesToExpand = allNodeIds.filter(id => !stateNodes[id]?.expanded);
+        if (nodesToExpand.length > 0) {
+          batchUpdateExpandedState(nodesToExpand, true);
+        }
+      } else {
+        const nodesToCollapse = allNodeIds.filter(id => stateNodes[id]?.expanded);
+        if (nodesToCollapse.length > 0) {
+          batchUpdateExpandedState(nodesToCollapse, false);
+        }
+      }
+    },
+
+    // 创建子节点
+    create_child_draft: handleAddChildDraft,
+
+    // 创建同级节点
+    create_sibling_draft: handleAddSiblingDraft,
+  }), [selectedNodeId, stateNodes, dispatch, batchUpdateExpandedState]);
+
+  // 注册快捷键
+  useKeyboardShortcuts(keyboardHandlers);
 
   // 处理边的连接
   const onConnect = useCallback(

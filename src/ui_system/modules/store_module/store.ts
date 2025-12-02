@@ -2,6 +2,7 @@ import { configureStore, Reducer } from '@reduxjs/toolkit';
 import { getRootReducer, registerSliceReducer } from './rootReducer';
 import type { ChatState } from '@/store/chatSlice';
 import type { RecursiveChatState } from '@/store/recursiveChatSlice';
+import type { KeyboardShortcutsState } from '@/store/keyboardShortcutsSlice';
 
 let store: ReturnType<typeof configureStore> | null = null;
 
@@ -31,6 +32,7 @@ export function registerSlice(name: string, slice: { reducer: Reducer }): void {
 export interface RootState {
   chat: ChatState;
   recursiveChat: RecursiveChatState;
+  keyboardShortcuts: KeyboardShortcutsState;
 }
 
 export type AppDispatch = ReturnType<typeof getStore>['dispatch'];

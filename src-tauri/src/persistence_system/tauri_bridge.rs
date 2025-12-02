@@ -5,8 +5,8 @@ use tauri::command;
 use base64::Engine as _;
 use crate::persistence_system::{
     error_handler::PersistenceError,
-    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode},
-    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager,
+    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode, KeyboardShortcut},
+    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager, keyboard_shortcuts_manager,
 };
 
 // ============= 基础数据库接口 =============
@@ -467,5 +467,37 @@ pub fn update_recursive_node_expanded(
 pub fn delete_recursive_node(node_id: String) -> Result<(), String> {
     recursive_chat_manager::delete_node(node_id)
         .map_err(|e| e.to_string())
+}
+
+// ============= 快捷键配置管理接口 =============
+
+/// 获取所有快捷键配置
+#[command]
+pub fn get_all_keyboard_shortcuts() -> Result<Vec<KeyboardShortcut>, String> {
+    keyboard_shortcuts_manager::get_all_keyboard_shortcuts()
+        .map_err(|e| e.to_string())
+}
+
+/// 更新快捷键配置
+#[command]
+pub fn update_keyboard_shortcut(
+    action: String,
+    key_combination: Option<String>,
+) -> Result<(), String> {
+    keyboard_shortcuts_manager::update_keyboard_shortcut(action, key_combination)
+        .map_err(|e| e.to_string())
+}
+
+/// 检查快捷键是否已被使用
+#[command]
+pub fn is_key_combination_used(
+    key_combination: String,
+    exclude_action: Option<String>,
+) -> Result<bool, String> {
+    keyboard_shortcuts_manager::is_key_combination_used(
+        &key_combination,
+        exclude_action.as_deref(),
+    )
+    .map_err(|e| e.to_string())
 }
 

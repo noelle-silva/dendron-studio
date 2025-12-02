@@ -12,6 +12,7 @@ pub mod migration_manager;
 pub mod chat_manager;
 pub mod recursive_chat_manager;
 pub mod image_manager;
+pub mod keyboard_shortcuts_manager;
 pub mod tauri_bridge;
 
 // 重导出常用类型

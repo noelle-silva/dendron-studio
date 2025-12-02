@@ -102,6 +102,16 @@ const recursiveChatSlice = createSlice({
       }
     },
 
+    // 批量更新节点展开状态
+    batchUpdateNodeExpanded(state, action: PayloadAction<{ ids: string[]; expanded: boolean }>) {
+      action.payload.ids.forEach(id => {
+        const node = state.nodes[id];
+        if (node) {
+          node.expanded = action.payload.expanded;
+        }
+      });
+    },
+
     updateNodeContent(state, action: PayloadAction<{ id: string; content: string }>) {
       const node = state.nodes[action.payload.id];
       if (node) {
@@ -154,6 +164,7 @@ export const {
   loadNodes,
   addNode,
   updateNodeExpanded,
+  batchUpdateNodeExpanded,
   updateNodeContent,
   deleteNode,
   updateNodeSize,

@@ -100,6 +100,10 @@ pub fn run() {
             persistence_system::tauri_bridge::update_recursive_node_content,
             persistence_system::tauri_bridge::update_recursive_node_expanded,
             persistence_system::tauri_bridge::delete_recursive_node,
+            // 快捷键配置管理
+            persistence_system::tauri_bridge::get_all_keyboard_shortcuts,
+            persistence_system::tauri_bridge::update_keyboard_shortcut,
+            persistence_system::tauri_bridge::is_key_combination_used,
             // request_system 的 Commands
             request_system::tauri_bridge::send_chat_message,
             request_system::tauri_bridge::send_chat_message_stream,
