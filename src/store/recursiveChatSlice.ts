@@ -41,8 +41,22 @@ const initialState: RecursiveChatState = {
   currentConversationId: null,
   nodes: {},
   selectedNodeId: null,
-  leftSidebarCollapsed: false,
-  rightSidebarCollapsed: false,
+  leftSidebarCollapsed: (() => {
+    try {
+      const saved = localStorage.getItem('recursiveChat.leftSidebarCollapsed');
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  })(),
+  rightSidebarCollapsed: (() => {
+    try {
+      const saved = localStorage.getItem('recursiveChat.rightSidebarCollapsed');
+      return saved ? JSON.parse(saved) : false;
+    } catch {
+      return false;
+    }
+  })(),
 };
 
 const recursiveChatSlice = createSlice({
@@ -143,10 +157,20 @@ const recursiveChatSlice = createSlice({
     // UI 状态
     toggleLeftSidebar(state) {
       state.leftSidebarCollapsed = !state.leftSidebarCollapsed;
+      try {
+        localStorage.setItem('recursiveChat.leftSidebarCollapsed', JSON.stringify(state.leftSidebarCollapsed));
+      } catch (error) {
+        console.error('Failed to save leftSidebarCollapsed to localStorage:', error);
+      }
     },
 
     toggleRightSidebar(state) {
       state.rightSidebarCollapsed = !state.rightSidebarCollapsed;
+      try {
+        localStorage.setItem('recursiveChat.rightSidebarCollapsed', JSON.stringify(state.rightSidebarCollapsed));
+      } catch (error) {
+        console.error('Failed to save rightSidebarCollapsed to localStorage:', error);
+      }
     },
 
     // 重置状态

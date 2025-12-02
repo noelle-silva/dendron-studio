@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Box, Paper, IconButton, Tooltip, Button, Fab } from '@mui/material';
-import { Add as AddIcon, Menu as MenuIcon } from '@mui/icons-material';
+import { Add as AddIcon, Menu as MenuIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from '@mui/icons-material';
 import ReactFlow, {
   Node,
   Edge,
@@ -24,6 +24,7 @@ import {
   addNode,
   batchUpdateNodeExpanded,
   updateNodeExpanded,
+  toggleRightSidebar,
 } from '@/store/recursiveChatSlice';
 import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChatSlice';
 import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNodeComponent';
@@ -514,8 +515,9 @@ export function RecursiveChatPage() {
           </Tooltip>
         </Box>
 
-        {/* 右上角添加子节点按钮 */}
-        <Box sx={{ position: 'absolute', top: 16, right: 16, zIndex: 10 }}>
+        {/* 右上角按钮组 */}
+        <Box sx={{ position: 'absolute', top: 16, right: 16, zIndex: 10, display: 'flex', gap: 1 }}>
+          {/* 添加子节点按钮 */}
           <Tooltip title={selectedNodeId ? "在选中节点下添加子节点" : "请先选中一个节点"}>
             <span>
               <Fab
@@ -527,6 +529,16 @@ export function RecursiveChatPage() {
                 <AddIcon />
               </Fab>
             </span>
+          </Tooltip>
+
+          {/* 切换右侧栏按钮 */}
+          <Tooltip title={rightSidebarCollapsed ? "展开右侧栏" : "收起右侧栏"}>
+            <IconButton
+              onClick={() => dispatch(toggleRightSidebar())}
+              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+            >
+              {rightSidebarCollapsed ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+            </IconButton>
           </Tooltip>
         </Box>
       </Box>
