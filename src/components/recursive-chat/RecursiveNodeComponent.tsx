@@ -120,7 +120,6 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
           borderColor: 'primary.light',
           boxShadow: 3,
         },
-        transition: 'all 0.3s ease',
       }}
       onClick={onSelect}
       elevation={isSelected ? 8 : 2}
@@ -150,7 +149,6 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
           position: 'relative',
           maxHeight: node.expanded ? '600px' : '120px',
           overflow: node.expanded ? 'auto' : 'hidden',
-          transition: 'max-height 0.3s ease',
           pr: needsToggle ? 3 : 0, // 为按钮留出空间
           // 收起状态的渐变遮罩
           ...(!node.expanded && needsToggle && {
