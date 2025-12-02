@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, Paper, IconButton, Tooltip, Button, Fab } from '@mui/material';
+import { Box, Paper, IconButton, Tooltip, Fab } from '@mui/material';
 import { Add as AddIcon, Menu as MenuIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from '@mui/icons-material';
 import ReactFlow, {
   Node,
@@ -24,6 +24,7 @@ import {
   addNode,
   batchUpdateNodeExpanded,
   updateNodeExpanded,
+  toggleLeftSidebar,
   toggleRightSidebar,
 } from '@/store/recursiveChatSlice';
 import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChatSlice';
@@ -444,17 +445,6 @@ export function RecursiveChatPage() {
             overflow: 'hidden',
           }}
         >
-          <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}>
-            <Button
-              fullWidth
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={handleCreateNewConversation}
-            >
-              新建会话
-            </Button>
-          </Box>
-
           <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
             {conversations.map((conv) => (
               <Box
@@ -503,14 +493,25 @@ export function RecursiveChatPage() {
           <ViewportTracker selectedNodeId={selectedNodeId} />
         </ReactFlow>
 
-        {/* 左上角菜单按钮 */}
-        <Box sx={{ position: 'absolute', top: 16, left: 16, zIndex: 10 }}>
-          <Tooltip title="切换侧边栏">
+        {/* 左上角按钮组 */}
+        <Box sx={{ position: 'absolute', top: 16, left: 16, zIndex: 10, display: 'flex', gap: 1 }}>
+          {/* 切换左侧栏按钮 */}
+          <Tooltip title={leftSidebarCollapsed ? "展开历史记录" : "收起历史记录"}>
             <IconButton
-              onClick={() => dispatch({ type: 'recursiveChat/toggleLeftSidebar' })}
+              onClick={() => dispatch(toggleLeftSidebar())}
               sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
             >
               <MenuIcon />
+            </IconButton>
+          </Tooltip>
+
+          {/* 新建会话按钮 */}
+          <Tooltip title="新建会话">
+            <IconButton
+              onClick={handleCreateNewConversation}
+              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+            >
+              <AddIcon />
             </IconButton>
           </Tooltip>
         </Box>
