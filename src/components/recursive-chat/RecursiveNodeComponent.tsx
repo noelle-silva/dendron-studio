@@ -37,21 +37,35 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     }
   }, [node.content]);
 
-  // 测量并上报节点尺寸
+  // 测量并上报节点尺寸(添加节流,避免频繁更新)
   useEffect(() => {
+    let timeoutId: NodeJS.Timeout;
+
     const measureNode = () => {
       if (nodeRef.current) {
         const { offsetWidth, offsetHeight } = nodeRef.current;
-        dispatch(updateNodeSize({
-          id: node.id,
-          width: offsetWidth,
-          height: offsetHeight,
-        }));
+
+        // 节流:延迟100ms上报,如果期间有新的变化则取消之前的上报
+        clearTimeout(timeoutId);
+        timeoutId = setTimeout(() => {
+          dispatch(updateNodeSize({
+            id: node.id,
+            width: offsetWidth,
+            height: offsetHeight,
+          }));
+        }, 100);
       }
     };
 
-    // 初始测量
-    measureNode();
+    // 初始测量(立即执行)
+    if (nodeRef.current) {
+      const { offsetWidth, offsetHeight } = nodeRef.current;
+      dispatch(updateNodeSize({
+        id: node.id,
+        width: offsetWidth,
+        height: offsetHeight,
+      }));
+    }
 
     // 使用 ResizeObserver 监听尺寸变化
     const resizeObserver = new ResizeObserver(() => {
@@ -63,9 +77,10 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     }
 
     return () => {
+      clearTimeout(timeoutId);
       resizeObserver.disconnect();
     };
-  }, [node.id, node.content, node.expanded, dispatch]); // expanded 变化时重新测量
+  }, [node.id, node.expanded, dispatch]); // 移除 node.content 依赖,减少触发
 
   // 处理展开/收起
   const handleToggleExpanded = async (e: React.MouseEvent) => {
@@ -94,7 +109,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     <Paper
       ref={nodeRef}
       sx={{
-        width: node.expanded ? 600 : 280,  // 展开时更宽
+        width: isUser ? 400 : 600,  // AI节点更宽(600px),用户节点400px
         minHeight: 120,
         p: 2,
         cursor: 'pointer',
@@ -105,7 +120,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
           borderColor: 'primary.light',
           boxShadow: 3,
         },
-        transition: 'all 0.3s ease',  // 宽度和高度都有动画
+        transition: 'all 0.3s ease',
       }}
       onClick={onSelect}
       elevation={isSelected ? 8 : 2}

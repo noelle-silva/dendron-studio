@@ -5,18 +5,19 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
   const positions = new Map<string, { x: number; y: number }>();
 
   // 配置
-  const DEFAULT_NODE_WIDTH = 300;
+  const FIXED_NODE_WIDTH = 400;  // 固定宽度,不使用measured_width
   const DEFAULT_NODE_HEIGHT = 120;
   const HORIZONTAL_GAP = 80;
   const VERTICAL_GAP = 40;
   const ROOT_X = 100;
   const ROOT_Y = 300;
 
-  // 获取节点实际尺寸（优先使用测量值，否则使用默认值）
+  // 获取节点实际尺寸（宽度固定,高度使用测量值）
   const getNodeSize = (nodeId: string): { width: number; height: number } => {
     const node = nodes[nodeId];
+    const width = node?.role === 'user' ? 400 : 600;  // user=400px, AI=600px
     return {
-      width: node?.measured_width || DEFAULT_NODE_WIDTH,
+      width,
       height: node?.measured_height || DEFAULT_NODE_HEIGHT,
     };
   };

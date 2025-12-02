@@ -113,7 +113,7 @@ export function RecursiveChatPage() {
         },
         // 确保 React Flow 知道节点的尺寸以便碰撞检测
         style: {
-          width: node.measured_width || (node.role === 'draft' ? 320 : 280),
+          width: node.role === 'draft' ? 320 : (node.role === 'user' ? 400 : 600),  // draft=320, user=400, AI=600
           height: node.measured_height || 120,
         },
       };
