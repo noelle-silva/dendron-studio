@@ -1,7 +1,7 @@
 import { useEffect, useCallback, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Box, Paper, IconButton, Tooltip, Fab } from '@mui/material';
-import { Add as AddIcon, Menu as MenuIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon } from '@mui/icons-material';
+import { Add as AddIcon, Menu as MenuIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon, NavigateBefore as NavigateBeforeIcon, NavigateNext as NavigateNextIcon } from '@mui/icons-material';
 import ReactFlow, {
   Node,
   Edge,
@@ -332,6 +332,32 @@ export function RecursiveChatPage() {
     dispatch(setSelectedNode(draftNodeId));
   };
 
+  // 切换到上一个会话
+  const handlePreviousConversation = () => {
+    if (conversations.length === 0) return;
+
+    const currentIndex = conversations.findIndex(conv => conv.id === currentConversationId);
+    if (currentIndex > 0) {
+      dispatch(setCurrentConversation(conversations[currentIndex - 1].id));
+    } else if (currentIndex === -1 && conversations.length > 0) {
+      // 如果当前没有选中会话，选择最后一个
+      dispatch(setCurrentConversation(conversations[conversations.length - 1].id));
+    }
+  };
+
+  // 切换到下一个会话
+  const handleNextConversation = () => {
+    if (conversations.length === 0) return;
+
+    const currentIndex = conversations.findIndex(conv => conv.id === currentConversationId);
+    if (currentIndex !== -1 && currentIndex < conversations.length - 1) {
+      dispatch(setCurrentConversation(conversations[currentIndex + 1].id));
+    } else if (currentIndex === -1 && conversations.length > 0) {
+      // 如果当前没有选中会话，选择第一个
+      dispatch(setCurrentConversation(conversations[0].id));
+    }
+  };
+
   // 批量更新节点展开状态并同步到数据库
   const batchUpdateExpandedState = useCallback(async (nodeIds: string[], expanded: boolean) => {
     // 更新 Redux 状态
@@ -513,6 +539,32 @@ export function RecursiveChatPage() {
             >
               <AddIcon />
             </IconButton>
+          </Tooltip>
+
+          {/* 上一个会话按钮 */}
+          <Tooltip title="上一个会话">
+            <span>
+              <IconButton
+                onClick={handlePreviousConversation}
+                disabled={conversations.length === 0}
+                sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+              >
+                <NavigateBeforeIcon />
+              </IconButton>
+            </span>
+          </Tooltip>
+
+          {/* 下一个会话按钮 */}
+          <Tooltip title="下一个会话">
+            <span>
+              <IconButton
+                onClick={handleNextConversation}
+                disabled={conversations.length === 0}
+                sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+              >
+                <NavigateNextIcon />
+              </IconButton>
+            </span>
           </Tooltip>
         </Box>
 
