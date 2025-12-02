@@ -230,3 +230,69 @@ pub async fn send_conversation_message(
     Ok(response)
 }
 
+/// 发送递归聊天节点消息（非流式）
+/// 从当前节点到根节点构建上下文路径发送给 AI
+#[command]
+pub async fn send_recursive_node_message(
+    node_id: String,
+    role_id: i64,
+) -> Result<String, String> {
+    // 1. 获取从根节点到当前节点的路径
+    let nodes = persistence_system::recursive_chat_manager::get_node_path_to_root(&node_id)
+        .map_err(|e| format!("Failed to get node path: {}", e))?;
+
+    // 2. 加载角色配置
+    let config = super::config_manager::load_role_config(role_id)
+        .map_err(|e| format!("Failed to load role config: {}", e))?;
+
+    // 3. 构建消息数组
+    let mut messages = vec![
+        super::message_builder::create_text_message("system", &config.system_prompt)
+    ];
+
+    for node in nodes {
+        let role = if node.role == "user" { "user" } else { "assistant" };
+        messages.push(
+            super::message_builder::create_text_message(role, &node.content)
+        );
+    }
+
+    // 4. 构建请求
+    let request = super::request_builder::build_chat_request(
+        messages,
+        config.model,
+        config.temperature,
+        config.max_tokens,
+        config.top_p,
+        config.top_k,
+        None,
+    );
+
+    // 5. 发送请求
+    let timeout = super::timeout_control::default_timeout();
+    let response = super::http_sender::send_request(
+        request,
+        config.api_key,
+        config.base_url,
+        timeout
+    ).await.map_err(|e| e.to_string())?;
+
+    // 6. 提取回复内容
+    let reply = response
+        .choices
+        .first()
+        .map(|choice| match &choice.message.content {
+            super::api_models::MessageContent::Text { content } => content.clone(),
+            super::api_models::MessageContent::MultiModal { content } => {
+                content
+                    .iter()
+                    .filter_map(|part| part.text.clone())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            }
+        })
+        .unwrap_or_else(|| "No response".to_string());
+
+    Ok(reply)
+}
+

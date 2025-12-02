@@ -8,15 +8,19 @@ import { SettingsPage } from '@/pages/SettingsPage';
 import { ProvidersPage } from '@/pages/ProvidersPage';
 import { RolesPage } from '@/pages/RolesPage';
 import { SimpleChatPage } from '@/pages/SimpleChatPage';
+import { RecursiveChatPage } from '@/pages/RecursiveChatPage';
 import chatReducer from '@/store/chatSlice';
+import recursiveChatReducer from '@/store/recursiveChatSlice';
 
 // 注册 Redux slice
 registerSlice('chat', { reducer: chatReducer });
+registerSlice('recursiveChat', { reducer: recursiveChatReducer });
 
 // 注册路由
 registerRoutes([
   { path: '/', component: HomePage, title: '主页' },
   { path: '/simple-chat', component: SimpleChatPage, title: 'AI 聊天' },
+  { path: '/recursive-chat', component: RecursiveChatPage, title: '递归聊天' },
   { path: '/providers', component: ProvidersPage, title: 'AI 供应商' },
   { path: '/roles', component: RolesPage, title: 'AI 角色' },
   { path: '/settings', component: SettingsPage, title: '设置' },

@@ -1,0 +1,145 @@
+// Redux Slice for Recursive Chat
+
+import { createSlice, PayloadAction } from '@reduxjs/toolkit';
+
+export interface RecursiveNode {
+  id: string;
+  conversation_id: number;
+  parent_id: string | null;
+  role: 'user' | 'ai' | 'draft';
+  content: string;
+  expanded: boolean;
+  created_at: number;
+}
+
+export interface RecursiveConversation {
+  id: number;
+  title: string;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface RecursiveChatState {
+  // 会话列表
+  conversations: RecursiveConversation[];
+  currentConversationId: number | null;
+
+  // 节点数据
+  nodes: Record<string, RecursiveNode>;
+  selectedNodeId: string | null;
+
+  // UI 状态
+  leftSidebarCollapsed: boolean;
+  rightSidebarCollapsed: boolean;
+}
+
+const initialState: RecursiveChatState = {
+  conversations: [],
+  currentConversationId: null,
+  nodes: {},
+  selectedNodeId: null,
+  leftSidebarCollapsed: false,
+  rightSidebarCollapsed: false,
+};
+
+const recursiveChatSlice = createSlice({
+  name: 'recursiveChat',
+  initialState,
+  reducers: {
+    // 会话管理
+    loadConversations(state, action: PayloadAction<RecursiveConversation[]>) {
+      state.conversations = action.payload;
+    },
+
+    setCurrentConversation(state, action: PayloadAction<number | null>) {
+      state.currentConversationId = action.payload;
+      state.nodes = {};
+      state.selectedNodeId = null;
+    },
+
+    updateConversationTitle(state, action: PayloadAction<{ id: number; title: string }>) {
+      const conversation = state.conversations.find(c => c.id === action.payload.id);
+      if (conversation) {
+        conversation.title = action.payload.title;
+      }
+    },
+
+    deleteConversation(state, action: PayloadAction<number>) {
+      state.conversations = state.conversations.filter(c => c.id !== action.payload);
+      if (state.currentConversationId === action.payload) {
+        state.currentConversationId = null;
+        state.nodes = {};
+        state.selectedNodeId = null;
+      }
+    },
+
+    // 节点管理
+    loadNodes(state, action: PayloadAction<RecursiveNode[]>) {
+      state.nodes = {};
+      action.payload.forEach(node => {
+        state.nodes[node.id] = node;
+      });
+      // 如果有节点但没有选中，选中第一个根节点
+      if (action.payload.length > 0 && !state.selectedNodeId) {
+        const rootNode = action.payload.find(n => n.parent_id === null);
+        if (rootNode) {
+          state.selectedNodeId = rootNode.id;
+        }
+      }
+    },
+
+    addNode(state, action: PayloadAction<RecursiveNode>) {
+      state.nodes[action.payload.id] = action.payload;
+    },
+
+    updateNodeExpanded(state, action: PayloadAction<{ id: string; expanded: boolean }>) {
+      const node = state.nodes[action.payload.id];
+      if (node) {
+        node.expanded = action.payload.expanded;
+      }
+    },
+
+    deleteNode(state, action: PayloadAction<string>) {
+      delete state.nodes[action.payload];
+      if (state.selectedNodeId === action.payload) {
+        state.selectedNodeId = null;
+      }
+    },
+
+    // 选中节点
+    setSelectedNode(state, action: PayloadAction<string | null>) {
+      state.selectedNodeId = action.payload;
+    },
+
+    // UI 状态
+    toggleLeftSidebar(state) {
+      state.leftSidebarCollapsed = !state.leftSidebarCollapsed;
+    },
+
+    toggleRightSidebar(state) {
+      state.rightSidebarCollapsed = !state.rightSidebarCollapsed;
+    },
+
+    // 重置状态
+    resetState() {
+      return initialState;
+    },
+  },
+});
+
+export const {
+  loadConversations,
+  setCurrentConversation,
+  updateConversationTitle,
+  deleteConversation,
+  loadNodes,
+  addNode,
+  updateNodeExpanded,
+  deleteNode,
+  setSelectedNode,
+  toggleLeftSidebar,
+  toggleRightSidebar,
+  resetState,
+} = recursiveChatSlice.actions;
+
+export default recursiveChatSlice.reducer;

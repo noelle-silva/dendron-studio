@@ -88,11 +88,24 @@ pub fn run() {
             persistence_system::tauri_bridge::upload_avatar,
             persistence_system::tauri_bridge::get_image_path,
             persistence_system::tauri_bridge::delete_chat_image,
+            // 递归聊天管理
+            persistence_system::tauri_bridge::create_recursive_conversation,
+            persistence_system::tauri_bridge::get_all_recursive_conversations,
+            persistence_system::tauri_bridge::get_recursive_conversation,
+            persistence_system::tauri_bridge::update_recursive_conversation_title,
+            persistence_system::tauri_bridge::delete_recursive_conversation,
+            persistence_system::tauri_bridge::create_recursive_node,
+            persistence_system::tauri_bridge::get_recursive_nodes,
+            persistence_system::tauri_bridge::get_recursive_node,
+            persistence_system::tauri_bridge::update_recursive_node_content,
+            persistence_system::tauri_bridge::update_recursive_node_expanded,
+            persistence_system::tauri_bridge::delete_recursive_node,
             // request_system 的 Commands
             request_system::tauri_bridge::send_chat_message,
             request_system::tauri_bridge::send_chat_message_stream,
             request_system::tauri_bridge::send_conversation_message,
             request_system::tauri_bridge::send_conversation_message_stream,
+            request_system::tauri_bridge::send_recursive_node_message,
             request_system::tauri_bridge::get_available_models,
         ])
         .run(tauri::generate_context!())

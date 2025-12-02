@@ -5,8 +5,8 @@ use tauri::command;
 use base64::Engine as _;
 use crate::persistence_system::{
     error_handler::PersistenceError,
-    db_models::{QueryCondition, Protocol, ConversationInfo, Message},
-    query_builder, query_executor, file_manager, transaction_manager, chat_manager,
+    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode},
+    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager,
 };
 
 // ============= 基础数据库接口 =============
@@ -370,6 +370,102 @@ pub fn get_image_path(relative_path: String) -> Result<String, String> {
 #[command]
 pub fn delete_chat_image(relative_path: String) -> Result<(), String> {
     crate::persistence_system::image_manager::delete_chat_image(&relative_path)
+        .map_err(|e| e.to_string())
+}
+
+// ============= 递归聊天管理接口 =============
+
+/// 创建递归聊天会话
+#[command]
+pub fn create_recursive_conversation(
+    title: String,
+) -> Result<i64, String> {
+    recursive_chat_manager::create_conversation(title)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取所有递归聊天会话
+#[command]
+pub fn get_all_recursive_conversations() -> Result<Vec<RecursiveConversationInfo>, String> {
+    recursive_chat_manager::get_all_conversations()
+        .map_err(|e| e.to_string())
+}
+
+/// 获取单个递归聊天会话
+#[command]
+pub fn get_recursive_conversation(conversation_id: i64) -> Result<RecursiveConversationInfo, String> {
+    recursive_chat_manager::get_conversation(conversation_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新递归聊天会话标题
+#[command]
+pub fn update_recursive_conversation_title(
+    conversation_id: i64,
+    title: String,
+) -> Result<(), String> {
+    recursive_chat_manager::update_conversation_title(conversation_id, title)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除递归聊天会话
+#[command]
+pub fn delete_recursive_conversation(conversation_id: i64) -> Result<(), String> {
+    recursive_chat_manager::delete_conversation(conversation_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 创建递归聊天节点
+#[command]
+pub fn create_recursive_node(
+    id: String,
+    conversation_id: i64,
+    parent_id: Option<String>,
+    role: String,
+    content: String,
+) -> Result<(), String> {
+    recursive_chat_manager::create_node(id, conversation_id, parent_id, role, content)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取会话的所有节点
+#[command]
+pub fn get_recursive_nodes(conversation_id: i64) -> Result<Vec<RecursiveNode>, String> {
+    recursive_chat_manager::get_nodes_by_conversation(conversation_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取单个节点
+#[command]
+pub fn get_recursive_node(node_id: String) -> Result<RecursiveNode, String> {
+    recursive_chat_manager::get_node(node_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新节点内容
+#[command]
+pub fn update_recursive_node_content(
+    node_id: String,
+    content: String,
+) -> Result<(), String> {
+    recursive_chat_manager::update_node_content(node_id, content)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新节点展开状态
+#[command]
+pub fn update_recursive_node_expanded(
+    node_id: String,
+    expanded: bool,
+) -> Result<(), String> {
+    recursive_chat_manager::update_node_expanded(node_id, expanded)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除节点
+#[command]
+pub fn delete_recursive_node(node_id: String) -> Result<(), String> {
+    recursive_chat_manager::delete_node(node_id)
         .map_err(|e| e.to_string())
 }
 

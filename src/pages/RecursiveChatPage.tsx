@@ -1,0 +1,307 @@
+import { useEffect, useCallback } from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { Box, Paper, IconButton, Tooltip, Button, Fab } from '@mui/material';
+import { Add as AddIcon, Menu as MenuIcon } from '@mui/icons-material';
+import ReactFlow, {
+  Node,
+  Edge,
+  Controls,
+  Background,
+  useNodesState,
+  useEdgesState,
+  addEdge,
+  Connection,
+  NodeTypes,
+} from 'reactflow';
+import 'reactflow/dist/style.css';
+import { invoke } from '@tauri-apps/api/core';
+import type { RootState } from '@/ui_system/modules/store_module';
+import {
+  loadConversations,
+  setCurrentConversation,
+  loadNodes,
+  setSelectedNode,
+  addNode,
+} from '@/store/recursiveChatSlice';
+import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChatSlice';
+import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNodeComponent';
+import { DraftNodeComponent } from '@/components/recursive-chat/DraftNodeComponent';
+import { ContextPathViewer } from '@/components/recursive-chat/ContextPathViewer';
+import { calculateTreeLayout } from '@/utils/treeLayout';
+
+const nodeTypes: NodeTypes = {
+  recursiveNode: RecursiveNodeComponent,
+  draftNode: DraftNodeComponent,
+};
+
+export function RecursiveChatPage() {
+  const dispatch = useDispatch();
+  const {
+    conversations,
+    currentConversationId,
+    nodes: stateNodes,
+    selectedNodeId,
+    leftSidebarCollapsed,
+    rightSidebarCollapsed,
+  } = useSelector((state: RootState) => state.recursiveChat);
+
+  const [nodes, setNodes, onNodesChange] = useNodesState([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+
+  // 加载会话列表
+  useEffect(() => {
+    loadConversationsList();
+  }, []);
+
+  const loadConversationsList = async () => {
+    try {
+      const convs = await invoke<RecursiveConversation[]>('get_all_recursive_conversations');
+      dispatch(loadConversations(convs));
+    } catch (error) {
+      console.error('Failed to load conversations:', error);
+    }
+  };
+
+  // 加载当前会话的节点
+  useEffect(() => {
+    if (currentConversationId) {
+      loadConversationNodes(currentConversationId);
+    }
+  }, [currentConversationId]);
+
+  const loadConversationNodes = async (conversationId: number) => {
+    try {
+      const nodesList = await invoke<RecursiveNode[]>('get_recursive_nodes', {
+        conversationId,
+      });
+      dispatch(loadNodes(nodesList));
+    } catch (error) {
+      console.error('Failed to load nodes:', error);
+    }
+  };
+
+  // 将 Redux 状态的节点转换为 React Flow 节点和边
+  useEffect(() => {
+    const nodesList = Object.values(stateNodes);
+    if (nodesList.length === 0) {
+      setNodes([]);
+      setEdges([]);
+      return;
+    }
+
+    // 使用自动布局算法计算位置
+    const positions = calculateTreeLayout(stateNodes);
+
+    // 转换为 React Flow 节点
+    const flowNodes: Node[] = nodesList.map((node) => {
+      const position = positions.get(node.id) || { x: 0, y: 0 };
+      return {
+        id: node.id,
+        type: node.role === 'draft' ? 'draftNode' : 'recursiveNode',
+        position,
+        data: {
+          node,
+          isSelected: node.id === selectedNodeId,
+          onSelect: () => dispatch(setSelectedNode(node.id)),
+        },
+      };
+    });
+
+    // 转换为 React Flow 边
+    const flowEdges: Edge[] = nodesList
+      .filter(node => node.parent_id)
+      .map(node => ({
+        id: `${node.parent_id}-${node.id}`,
+        source: node.parent_id!,
+        target: node.id,
+        type: 'smoothstep',
+        animated: selectedNodeId ? isNodeInPath(node.id) : false,
+      }));
+
+    setNodes(flowNodes);
+    setEdges(flowEdges);
+  }, [stateNodes, selectedNodeId]);
+
+  // 检查节点是否在选中节点的路径上
+  const isNodeInPath = (nodeId: string): boolean => {
+    if (!selectedNodeId) return false;
+
+    let current: RecursiveNode | undefined = stateNodes[selectedNodeId];
+    while (current) {
+      if (current.id === nodeId) return true;
+      current = current.parent_id ? stateNodes[current.parent_id] : undefined;
+    }
+    return false;
+  };
+
+  // 创建新会话 - 清空状态并创建一个草稿节点
+  const handleCreateNewConversation = () => {
+    dispatch(setCurrentConversation(null));
+
+    // 创建一个临时的草稿节点
+    const draftNodeId = `draft-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const draftNode: RecursiveNode = {
+      id: draftNodeId,
+      conversation_id: 0, // 临时ID，发送消息时会更新
+      parent_id: null,
+      role: 'draft',
+      content: '',
+      expanded: true,
+      created_at: Date.now() / 1000,
+    };
+
+    dispatch(addNode(draftNode));
+    dispatch(setSelectedNode(draftNodeId));
+  };
+
+  // 添加子节点草稿（在选中节点下方）
+  const handleAddChildDraft = () => {
+    if (!selectedNodeId) {
+      alert('请先选中一个节点');
+      return;
+    }
+
+    if (!currentConversationId) {
+      alert('请先创建会话');
+      return;
+    }
+
+    // 创建草稿节点，父节点是当前选中的节点
+    const draftNodeId = `draft-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+    const draftNode: RecursiveNode = {
+      id: draftNodeId,
+      conversation_id: currentConversationId,
+      parent_id: selectedNodeId,
+      role: 'draft',
+      content: '',
+      expanded: true,
+      created_at: Date.now() / 1000,
+    };
+
+    dispatch(addNode(draftNode));
+    dispatch(setSelectedNode(draftNodeId));
+  };
+
+  // 处理边的连接
+  const onConnect = useCallback(
+    (params: Connection) => setEdges((eds) => addEdge(params, eds)),
+    [setEdges]
+  );
+
+  return (
+    <Box sx={{
+      display: 'flex',
+      height: '100%',
+      width: '100%',
+      overflow: 'hidden',
+    }}>
+      {/* 左侧会话列表 */}
+      {!leftSidebarCollapsed && (
+        <Paper
+          sx={{
+            width: 280,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            borderRadius: 0,
+            borderRight: 1,
+            borderColor: 'divider',
+            overflow: 'hidden',
+          }}
+        >
+          <Box sx={{ p: 2, borderBottom: 1, borderColor: 'divider', flexShrink: 0 }}>
+            <Button
+              fullWidth
+              variant="contained"
+              startIcon={<AddIcon />}
+              onClick={handleCreateNewConversation}
+            >
+              新建会话
+            </Button>
+          </Box>
+
+          <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+            {conversations.map((conv) => (
+              <Box
+                key={conv.id}
+                sx={{
+                  p: 2,
+                  cursor: 'pointer',
+                  bgcolor: conv.id === currentConversationId ? 'action.selected' : 'transparent',
+                  '&:hover': { bgcolor: 'action.hover' },
+                }}
+                onClick={() => dispatch(setCurrentConversation(conv.id))}
+              >
+                {conv.title}
+              </Box>
+            ))}
+          </Box>
+        </Paper>
+      )}
+
+      {/* 中间 React Flow 区域 */}
+      <Box sx={{ flex: 1, position: 'relative', height: '100%', overflow: 'hidden' }}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          onNodesChange={onNodesChange}
+          onEdgesChange={onEdgesChange}
+          onConnect={onConnect}
+          nodeTypes={nodeTypes}
+          fitView
+        >
+          <Controls />
+          <Background />
+        </ReactFlow>
+
+        {/* 左上角菜单按钮 */}
+        <Box sx={{ position: 'absolute', top: 16, left: 16, zIndex: 10 }}>
+          <Tooltip title="切换侧边栏">
+            <IconButton
+              onClick={() => dispatch({ type: 'recursiveChat/toggleLeftSidebar' })}
+              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+            >
+              <MenuIcon />
+            </IconButton>
+          </Tooltip>
+        </Box>
+
+        {/* 右上角添加子节点按钮 */}
+        <Box sx={{ position: 'absolute', top: 16, right: 16, zIndex: 10 }}>
+          <Tooltip title={selectedNodeId ? "在选中节点下添加子节点" : "请先选中一个节点"}>
+            <span>
+              <Fab
+                color="primary"
+                size="small"
+                onClick={handleAddChildDraft}
+                disabled={!selectedNodeId || !currentConversationId}
+              >
+                <AddIcon />
+              </Fab>
+            </span>
+          </Tooltip>
+        </Box>
+      </Box>
+
+      {/* 右侧上下文查看器 */}
+      {!rightSidebarCollapsed && (
+        <Paper
+          sx={{
+            width: 400,
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            borderRadius: 0,
+            borderLeft: 1,
+            borderColor: 'divider',
+            overflow: 'hidden',
+          }}
+        >
+          <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+            <ContextPathViewer />
+          </Box>
+        </Paper>
+      )}
+    </Box>
+  );
+}

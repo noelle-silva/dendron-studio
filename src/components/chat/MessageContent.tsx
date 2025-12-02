@@ -1,26 +1,15 @@
 // AI消息内容渲染组件 - 支持Markdown、代码高亮、Mermaid图表、LaTeX公式等
 import { useEffect, useRef } from 'react';
 import { marked } from 'marked';
-import hljs from 'highlight.js';
 import mermaid from 'mermaid';
 import DOMPurify from 'dompurify';
 import katex from 'katex';
 
 // 配置marked
 marked.setOptions({
-  highlight: function(code, lang) {
-    if (lang && hljs.getLanguage(lang)) {
-      try {
-        return hljs.highlight(code, { language: lang }).value;
-      } catch (err) {
-        console.error('Highlight error:', err);
-      }
-    }
-    return hljs.highlightAuto(code).value;
-  },
   breaks: true,
   gfm: true,
-});
+} as any);
 
 // 初始化Mermaid
 mermaid.initialize({

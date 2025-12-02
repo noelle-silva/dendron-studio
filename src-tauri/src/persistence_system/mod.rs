@@ -10,6 +10,7 @@ pub mod file_manager;
 pub mod transaction_manager;
 pub mod migration_manager;
 pub mod chat_manager;
+pub mod recursive_chat_manager;
 pub mod image_manager;
 pub mod tauri_bridge;
 

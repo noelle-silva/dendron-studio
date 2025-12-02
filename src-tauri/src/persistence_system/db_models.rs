@@ -146,3 +146,35 @@ pub struct Message {
     pub image_paths: Option<Vec<String>>,
     pub created_at: i64,
 }
+
+// ============= 递归聊天数据模型 =============
+
+// 递归聊天会话
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecursiveConversation {
+    pub id: Option<i64>,
+    pub title: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// 递归聊天会话信息
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecursiveConversationInfo {
+    pub id: i64,
+    pub title: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// 递归聊天节点
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecursiveNode {
+    pub id: String,
+    pub conversation_id: i64,
+    pub parent_id: Option<String>,
+    pub role: String,  // "user" or "ai" or "draft"
+    pub content: String,
+    pub expanded: bool,
+    pub created_at: i64,
+}

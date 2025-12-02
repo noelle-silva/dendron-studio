@@ -1,6 +1,7 @@
 import { configureStore, Reducer } from '@reduxjs/toolkit';
 import { getRootReducer, registerSliceReducer } from './rootReducer';
 import type { ChatState } from '@/store/chatSlice';
+import type { RecursiveChatState } from '@/store/recursiveChatSlice';
 
 let store: ReturnType<typeof configureStore> | null = null;
 
@@ -29,6 +30,7 @@ export function registerSlice(name: string, slice: { reducer: Reducer }): void {
 // 手动定义 RootState 类型（包含所有注册的 slice）
 export interface RootState {
   chat: ChatState;
+  recursiveChat: RecursiveChatState;
 }
 
 export type AppDispatch = ReturnType<typeof getStore>['dispatch'];

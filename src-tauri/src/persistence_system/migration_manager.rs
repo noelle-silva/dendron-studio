@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 3;
+const CURRENT_VERSION: i64 = 5;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -57,6 +57,8 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         1 => apply_migration_v1(conn)?,
         2 => apply_migration_v2(conn)?,
         3 => apply_migration_v3(conn)?,
+        4 => apply_migration_v4(conn)?,
+        5 => apply_migration_v5(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -233,6 +235,137 @@ fn apply_migration_v3(conn: &rusqlite::Connection) -> Result<(), PersistenceErro
 
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_ai_roles_active ON ai_roles(is_active)",
+        [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 4 迁移：创建递归聊天相关表
+fn apply_migration_v4(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 创建递归聊天会话表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS recursive_conversations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            role_id INTEGER,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY (role_id) REFERENCES ai_roles(id) ON DELETE SET NULL
+        )",
+        [],
+    )?;
+
+    // 创建递归聊天节点表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS recursive_nodes (
+            id TEXT PRIMARY KEY,
+            conversation_id INTEGER NOT NULL,
+            parent_id TEXT,
+            role TEXT NOT NULL CHECK(role IN ('user', 'ai', 'draft')),
+            content TEXT NOT NULL,
+            expanded INTEGER DEFAULT 1,
+            position_x REAL,
+            position_y REAL,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY (conversation_id) REFERENCES recursive_conversations(id) ON DELETE CASCADE,
+            FOREIGN KEY (parent_id) REFERENCES recursive_nodes(id) ON DELETE CASCADE
+        )",
+        [],
+    )?;
+
+    // 创建索引优化查询
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_conversations_role ON recursive_conversations(role_id)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_conversations_updated ON recursive_conversations(updated_at)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_nodes_conversation ON recursive_nodes(conversation_id)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_nodes_parent ON recursive_nodes(parent_id)",
+        [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 5 迁移：修改递归聊天表结构
+fn apply_migration_v5(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 1. 创建新的 recursive_conversations 表（删除 role_id）
+    conn.execute(
+        "CREATE TABLE recursive_conversations_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    // 2. 复制数据
+    conn.execute(
+        "INSERT INTO recursive_conversations_new (id, title, created_at, updated_at)
+         SELECT id, title, created_at, updated_at FROM recursive_conversations",
+        [],
+    )?;
+
+    // 3. 删除旧表
+    conn.execute("DROP TABLE recursive_conversations", [])?;
+
+    // 4. 重命名新表
+    conn.execute("ALTER TABLE recursive_conversations_new RENAME TO recursive_conversations", [])?;
+
+    // 5. 创建新的 recursive_nodes 表（删除坐标字段，添加 draft 支持）
+    conn.execute(
+        "CREATE TABLE recursive_nodes_new (
+            id TEXT PRIMARY KEY,
+            conversation_id INTEGER NOT NULL,
+            parent_id TEXT,
+            role TEXT NOT NULL CHECK(role IN ('user', 'ai', 'draft')),
+            content TEXT NOT NULL,
+            expanded INTEGER DEFAULT 1,
+            created_at INTEGER NOT NULL,
+            FOREIGN KEY (conversation_id) REFERENCES recursive_conversations(id) ON DELETE CASCADE,
+            FOREIGN KEY (parent_id) REFERENCES recursive_nodes(id) ON DELETE CASCADE
+        )",
+        [],
+    )?;
+
+    // 6. 复制节点数据
+    conn.execute(
+        "INSERT INTO recursive_nodes_new (id, conversation_id, parent_id, role, content, expanded, created_at)
+         SELECT id, conversation_id, parent_id, role, content, expanded, created_at FROM recursive_nodes",
+        [],
+    )?;
+
+    // 7. 删除旧表
+    conn.execute("DROP TABLE recursive_nodes", [])?;
+
+    // 8. 重命名新表
+    conn.execute("ALTER TABLE recursive_nodes_new RENAME TO recursive_nodes", [])?;
+
+    // 9. 重建索引
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_conversations_updated ON recursive_conversations(updated_at)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_nodes_conversation ON recursive_nodes(conversation_id)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_nodes_parent ON recursive_nodes(parent_id)",
         [],
     )?;
 
