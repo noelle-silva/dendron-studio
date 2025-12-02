@@ -10,6 +10,9 @@ export interface RecursiveNode {
   content: string;
   expanded: boolean;
   created_at: number;
+  // 节点实际尺寸（用于智能布局）
+  measured_width?: number;
+  measured_height?: number;
 }
 
 export interface RecursiveConversation {
@@ -106,6 +109,15 @@ const recursiveChatSlice = createSlice({
       }
     },
 
+    // 更新节点尺寸
+    updateNodeSize(state, action: PayloadAction<{ id: string; width: number; height: number }>) {
+      const node = state.nodes[action.payload.id];
+      if (node) {
+        node.measured_width = action.payload.width;
+        node.measured_height = action.payload.height;
+      }
+    },
+
     // 选中节点
     setSelectedNode(state, action: PayloadAction<string | null>) {
       state.selectedNodeId = action.payload;
@@ -136,6 +148,7 @@ export const {
   addNode,
   updateNodeExpanded,
   deleteNode,
+  updateNodeSize,
   setSelectedNode,
   toggleLeftSidebar,
   toggleRightSidebar,

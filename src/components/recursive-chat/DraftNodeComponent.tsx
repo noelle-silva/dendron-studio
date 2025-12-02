@@ -1,4 +1,4 @@
-import { memo, useState, useEffect } from 'react';
+import { memo, useState, useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Handle, Position } from 'reactflow';
 import { Box, Paper, TextField, Button, MenuItem, Select, FormControl, InputLabel, CircularProgress } from '@mui/material';
@@ -6,7 +6,7 @@ import { Send as SendIcon, Close as CloseIcon } from '@mui/icons-material';
 import { invoke } from '@tauri-apps/api/core';
 import type { RootState } from '@/ui_system/modules/store_module';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
-import { deleteNode, setSelectedNode } from '@/store/recursiveChatSlice';
+import { deleteNode, setSelectedNode, updateNodeSize } from '@/store/recursiveChatSlice';
 
 interface DraftNodeComponentProps {
   data: {
@@ -26,10 +26,43 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   const [availableRoles, setAvailableRoles] = useState<any[]>([]);
   const [isSending, setIsSending] = useState(false);
 
+  // 测量节点尺寸的 ref
+  const nodeRef = useRef<HTMLDivElement>(null);
+
   // 加载可用角色
   useEffect(() => {
     loadRoles();
   }, []);
+
+  // 测量并上报节点尺寸
+  useEffect(() => {
+    const measureNode = () => {
+      if (nodeRef.current) {
+        const { offsetWidth, offsetHeight } = nodeRef.current;
+        dispatch(updateNodeSize({
+          id: node.id,
+          width: offsetWidth,
+          height: offsetHeight,
+        }));
+      }
+    };
+
+    // 初始测量
+    measureNode();
+
+    // 使用 ResizeObserver 监听尺寸变化
+    const resizeObserver = new ResizeObserver(() => {
+      measureNode();
+    });
+
+    if (nodeRef.current) {
+      resizeObserver.observe(nodeRef.current);
+    }
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [node.id, dispatch, content]); // content 变化时重新测量
 
   const loadRoles = async () => {
     try {
@@ -131,6 +164,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
   return (
     <Paper
+      ref={nodeRef}
       className="nopan nodrag"
       sx={{
         width: 320,

@@ -104,6 +104,11 @@ export function RecursiveChatPage() {
           isSelected: node.id === selectedNodeId,
           onSelect: () => dispatch(setSelectedNode(node.id)),
         },
+        // 确保 React Flow 知道节点的尺寸以便碰撞检测
+        style: {
+          width: node.measured_width || (node.role === 'draft' ? 320 : 280),
+          height: node.measured_height || 120,
+        },
       };
     });
 
@@ -249,6 +254,19 @@ export function RecursiveChatPage() {
           onConnect={onConnect}
           nodeTypes={nodeTypes}
           fitView
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={true}
+          minZoom={0.1}
+          maxZoom={2}
+          defaultEdgeOptions={{
+            animated: false,
+            type: 'smoothstep',
+          }}
+          // 禁用拖拽重新布局，因为我们使用自动布局
+          panOnDrag={true}
+          zoomOnScroll={true}
+          zoomOnPinch={true}
         >
           <Controls />
           <Background />
