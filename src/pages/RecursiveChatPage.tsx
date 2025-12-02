@@ -140,13 +140,20 @@ export function RecursiveChatPage() {
     // 转换为 React Flow 边
     const flowEdges: Edge[] = nodesList
       .filter(node => node.parent_id)
-      .map(node => ({
-        id: `${node.parent_id}-${node.id}`,
-        source: node.parent_id!,
-        target: node.id,
-        type: 'smoothstep',
-        animated: selectedNodeId ? isNodeInPath(node.id) : false,
-      }));
+      .map(node => {
+        const isInPath = selectedNodeId ? isNodeInPath(node.id) : false;
+        return {
+          id: `${node.parent_id}-${node.id}`,
+          source: node.parent_id!,
+          target: node.id,
+          type: 'smoothstep',
+          animated: isInPath,
+          style: {
+            strokeWidth: 5,
+            stroke: isInPath ? '#4caf50' : undefined,
+          },
+        };
+      });
 
     setNodes(flowNodes);
     setEdges(flowEdges);
@@ -166,10 +173,17 @@ export function RecursiveChatPage() {
     );
 
     setEdges((eds) =>
-      eds.map((edge) => ({
-        ...edge,
-        animated: selectedNodeId ? isNodeInPath(edge.target) : false,
-      }))
+      eds.map((edge) => {
+        const isInPath = selectedNodeId ? isNodeInPath(edge.target) : false;
+        return {
+          ...edge,
+          animated: isInPath,
+          style: {
+            strokeWidth: 5,
+            stroke: isInPath ? '#4caf50' : undefined,
+          },
+        };
+      })
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedNodeId]);

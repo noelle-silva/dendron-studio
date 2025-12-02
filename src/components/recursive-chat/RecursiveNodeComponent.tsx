@@ -114,7 +114,8 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
         p: 2,
         cursor: 'pointer',
         border: 2,
-        borderColor: isSelected ? 'primary.main' : 'divider',
+        borderColor: isSelected ? 'success.main' : 'divider',
+        boxShadow: isSelected ? '0 0 20px rgba(76, 175, 80, 0.6)' : undefined,
         position: 'relative',
         '&:hover': {
           borderColor: 'primary.light',
