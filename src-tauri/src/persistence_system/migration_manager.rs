@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 5;
+const CURRENT_VERSION: i64 = 6;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -59,6 +59,7 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         3 => apply_migration_v3(conn)?,
         4 => apply_migration_v4(conn)?,
         5 => apply_migration_v5(conn)?,
+        6 => apply_migration_v6(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -366,6 +367,90 @@ fn apply_migration_v5(conn: &rusqlite::Connection) -> Result<(), PersistenceErro
 
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_recursive_nodes_parent ON recursive_nodes(parent_id)",
+        [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 6 迁移：将节点数据迁移到 JSON 存储
+fn apply_migration_v6(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 1. 创建新的 recursive_conversations 表（添加 nodes_data 字段）
+    conn.execute(
+        "CREATE TABLE recursive_conversations_new (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            nodes_data TEXT NOT NULL DEFAULT '[]',
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    // 2. 获取所有会话 ID
+    let mut stmt = conn.prepare("SELECT id, title, created_at, updated_at FROM recursive_conversations")?;
+    let conversations: Vec<(i64, String, i64, i64)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
+
+    // 3. 对每个会话，查询其节点并序列化为 JSON
+    for (conv_id, title, created_at, updated_at) in conversations {
+        // 查询该会话的所有节点
+        let mut node_stmt = conn.prepare(
+            "SELECT id, parent_id, role, content, expanded, created_at
+             FROM recursive_nodes
+             WHERE conversation_id = ?1
+             ORDER BY created_at ASC"
+        )?;
+
+        let nodes: Vec<serde_json::Value> = node_stmt
+            .query_map([conv_id], |row| {
+                let id: String = row.get(0)?;
+                let parent_id: Option<String> = row.get(1)?;
+                let role: String = row.get(2)?;
+                let content: String = row.get(3)?;
+                let expanded: i64 = row.get(4)?;
+                let node_created_at: i64 = row.get(5)?;
+
+                Ok(serde_json::json!({
+                    "id": id,
+                    "parent_id": parent_id,
+                    "role": role,
+                    "content": content,
+                    "expanded": expanded != 0,
+                    "created_at": node_created_at
+                }))
+            })?
+            .collect::<Result<Vec<_>, _>>()?;
+        drop(node_stmt);
+
+        // 序列化为 JSON 字符串
+        let nodes_json = serde_json::to_string(&nodes)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+        // 插入到新表
+        conn.execute(
+            "INSERT INTO recursive_conversations_new (id, title, nodes_data, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![conv_id, title, nodes_json, created_at, updated_at],
+        )?;
+    }
+
+    // 4. 删除旧的节点表
+    conn.execute("DROP TABLE recursive_nodes", [])?;
+
+    // 5. 删除旧的会话表
+    conn.execute("DROP TABLE recursive_conversations", [])?;
+
+    // 6. 重命名新表
+    conn.execute("ALTER TABLE recursive_conversations_new RENAME TO recursive_conversations", [])?;
+
+    // 7. 重建索引
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_recursive_conversations_updated ON recursive_conversations(updated_at)",
         [],
     )?;
 

@@ -1,6 +1,6 @@
 //! # 递归聊天管理模块
 //!
-//! 功能：管理递归聊天会话和节点的CRUD操作
+//! 功能：管理递归聊天会话和节点的CRUD操作（基于 JSON 存储）
 //! 输入：会话/节点数据
 //! 输出：数据库操作结果
 
@@ -24,10 +24,11 @@ pub fn create_conversation(
         .map_err(|e| PersistenceError::DatabaseError(format!("Failed to lock connection: {}", e)))?;
 
     let now = chrono::Utc::now().timestamp();
+    let empty_nodes = "[]";
 
     conn_guard.execute(
-        "INSERT INTO recursive_conversations (title, created_at, updated_at) VALUES (?1, ?2, ?3)",
-        params![title, now, now],
+        "INSERT INTO recursive_conversations (title, nodes_data, created_at, updated_at) VALUES (?1, ?2, ?3, ?4)",
+        params![title, empty_nodes, now, now],
     )?;
 
     Ok(conn_guard.last_insert_rowid())
@@ -141,17 +142,36 @@ pub fn create_node(
 
     let now = chrono::Utc::now().timestamp();
 
-    // 插入节点
-    conn_guard.execute(
-        "INSERT INTO recursive_nodes (id, conversation_id, parent_id, role, content, expanded, created_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, 1, ?6)",
-        params![id, conversation_id, parent_id, role, content, now],
+    // 读取当前节点数据
+    let nodes_json: String = conn_guard.query_row(
+        "SELECT nodes_data FROM recursive_conversations WHERE id = ?1",
+        [conversation_id],
+        |row| row.get(0),
     )?;
 
-    // 在同一个连接中更新会话的更新时间
+    // 反序列化
+    let mut nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+        .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
+
+    // 添加新节点
+    nodes.push(RecursiveNode {
+        id,
+        conversation_id: Some(conversation_id),
+        parent_id,
+        role,
+        content,
+        expanded: true,
+        created_at: now,
+    });
+
+    // 序列化回 JSON
+    let updated_json = serde_json::to_string(&nodes)
+        .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+    // 更新数据库
     conn_guard.execute(
-        "UPDATE recursive_conversations SET updated_at = ?1 WHERE id = ?2",
-        params![now, conversation_id],
+        "UPDATE recursive_conversations SET nodes_data = ?1, updated_at = ?2 WHERE id = ?3",
+        params![updated_json, now, conversation_id],
     )?;
 
     Ok(())
@@ -165,25 +185,21 @@ pub fn get_nodes_by_conversation(conversation_id: i64) -> Result<Vec<RecursiveNo
         .lock()
         .map_err(|e| PersistenceError::DatabaseError(format!("Failed to lock connection: {}", e)))?;
 
-    let mut stmt = conn_guard.prepare(
-        "SELECT id, conversation_id, parent_id, role, content, expanded, created_at
-         FROM recursive_nodes
-         WHERE conversation_id = ?1
-         ORDER BY created_at ASC"
+    // 读取 JSON 数据
+    let nodes_json: String = conn_guard.query_row(
+        "SELECT nodes_data FROM recursive_conversations WHERE id = ?1",
+        [conversation_id],
+        |row| row.get(0),
     )?;
 
-    let nodes = stmt.query_map([conversation_id], |row| {
-        Ok(RecursiveNode {
-            id: row.get(0)?,
-            conversation_id: row.get(1)?,
-            parent_id: row.get(2)?,
-            role: row.get(3)?,
-            content: row.get(4)?,
-            expanded: row.get::<_, i64>(5)? != 0,
-            created_at: row.get(6)?,
-        })
-    })?
-    .collect::<Result<Vec<_>, _>>()?;
+    // 反序列化
+    let mut nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+        .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
+
+    // 补充 conversation_id（为了兼容前端）
+    for node in &mut nodes {
+        node.conversation_id = Some(conversation_id);
+    }
 
     Ok(nodes)
 }
@@ -196,25 +212,28 @@ pub fn get_node(node_id: String) -> Result<RecursiveNode, PersistenceError> {
         .lock()
         .map_err(|e| PersistenceError::DatabaseError(format!("Failed to lock connection: {}", e)))?;
 
-    let node = conn_guard.query_row(
-        "SELECT id, conversation_id, parent_id, role, content, expanded, created_at
-         FROM recursive_nodes
-         WHERE id = ?1",
-        [&node_id],
-        |row| {
-            Ok(RecursiveNode {
-                id: row.get(0)?,
-                conversation_id: row.get(1)?,
-                parent_id: row.get(2)?,
-                role: row.get(3)?,
-                content: row.get(4)?,
-                expanded: row.get::<_, i64>(5)? != 0,
-                created_at: row.get(6)?,
-            })
-        },
+    // 查询所有会话，找到包含该节点的会话
+    let mut stmt = conn_guard.prepare(
+        "SELECT id, nodes_data FROM recursive_conversations"
     )?;
 
-    Ok(node)
+    let conversations: Vec<(i64, String)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+
+    for (conv_id, nodes_json) in conversations {
+        let nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
+
+        if let Some(mut node) = nodes.into_iter().find(|n| n.id == node_id) {
+            node.conversation_id = Some(conv_id);
+            return Ok(node);
+        }
+    }
+
+    Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
 }
 
 /// 更新节点内容
@@ -230,25 +249,39 @@ pub fn update_node_content(
 
     let now = chrono::Utc::now().timestamp();
 
-    // 更新节点内容
-    conn_guard.execute(
-        "UPDATE recursive_nodes SET content = ?1 WHERE id = ?2",
-        params![content, node_id],
+    // 查询所有会话，找到包含该节点的会话
+    let mut stmt = conn_guard.prepare(
+        "SELECT id, nodes_data FROM recursive_conversations"
     )?;
 
-    // 获取节点的 conversation_id 并在同一连接中更新会话时间
-    let conversation_id: i64 = conn_guard.query_row(
-        "SELECT conversation_id FROM recursive_nodes WHERE id = ?1",
-        [&node_id],
-        |row| row.get(0),
-    )?;
+    let conversations: Vec<(i64, String)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
 
-    conn_guard.execute(
-        "UPDATE recursive_conversations SET updated_at = ?1 WHERE id = ?2",
-        params![now, conversation_id],
-    )?;
+    for (conv_id, nodes_json) in conversations {
+        let mut nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
 
-    Ok(())
+        if let Some(node) = nodes.iter_mut().find(|n| n.id == node_id) {
+            node.content = content;
+
+            // 序列化并更新
+            let updated_json = serde_json::to_string(&nodes)
+                .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+            conn_guard.execute(
+                "UPDATE recursive_conversations SET nodes_data = ?1, updated_at = ?2 WHERE id = ?3",
+                params![updated_json, now, conv_id],
+            )?;
+
+            return Ok(());
+        }
+    }
+
+    Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
 }
 
 /// 更新节点展开状态
@@ -262,12 +295,39 @@ pub fn update_node_expanded(
         .lock()
         .map_err(|e| PersistenceError::DatabaseError(format!("Failed to lock connection: {}", e)))?;
 
-    conn_guard.execute(
-        "UPDATE recursive_nodes SET expanded = ?1 WHERE id = ?2",
-        params![if expanded { 1 } else { 0 }, node_id],
+    // 查询所有会话，找到包含该节点的会话
+    let mut stmt = conn_guard.prepare(
+        "SELECT id, nodes_data FROM recursive_conversations"
     )?;
 
-    Ok(())
+    let conversations: Vec<(i64, String)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
+
+    for (conv_id, nodes_json) in conversations {
+        let mut nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
+
+        if let Some(node) = nodes.iter_mut().find(|n| n.id == node_id) {
+            node.expanded = expanded;
+
+            // 序列化并更新
+            let updated_json = serde_json::to_string(&nodes)
+                .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+            conn_guard.execute(
+                "UPDATE recursive_conversations SET nodes_data = ?1 WHERE id = ?2",
+                params![updated_json, conv_id],
+            )?;
+
+            return Ok(());
+        }
+    }
+
+    Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
 }
 
 /// 删除节点（级联删除所有子节点）
@@ -280,26 +340,57 @@ pub fn delete_node(node_id: String) -> Result<(), PersistenceError> {
 
     let now = chrono::Utc::now().timestamp();
 
-    // 获取 conversation_id 用于更新会话时间
-    let conversation_id: i64 = conn_guard.query_row(
-        "SELECT conversation_id FROM recursive_nodes WHERE id = ?1",
-        [&node_id],
-        |row| row.get(0),
+    // 查询所有会话，找到包含该节点的会话
+    let mut stmt = conn_guard.prepare(
+        "SELECT id, nodes_data FROM recursive_conversations"
     )?;
 
-    // 删除节点
-    conn_guard.execute(
-        "DELETE FROM recursive_nodes WHERE id = ?1",
-        [&node_id],
-    )?;
+    let conversations: Vec<(i64, String)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
 
-    // 在同一连接中更新会话时间
-    conn_guard.execute(
-        "UPDATE recursive_conversations SET updated_at = ?1 WHERE id = ?2",
-        params![now, conversation_id],
-    )?;
+    for (conv_id, nodes_json) in conversations {
+        let nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
 
-    Ok(())
+        // 查找要删除的节点
+        if nodes.iter().any(|n| n.id == node_id) {
+            // 递归收集要删除的节点 ID（包括所有子节点）
+            let mut to_delete = vec![node_id.clone()];
+            let mut i = 0;
+            while i < to_delete.len() {
+                let parent = to_delete[i].clone();  // 克隆 parent 避免借用冲突
+                for node in &nodes {
+                    if node.parent_id.as_ref() == Some(&parent) {
+                        to_delete.push(node.id.clone());
+                    }
+                }
+                i += 1;
+            }
+
+            // 过滤掉要删除的节点
+            let filtered_nodes: Vec<RecursiveNode> = nodes
+                .into_iter()
+                .filter(|n| !to_delete.contains(&n.id))
+                .collect();
+
+            // 序列化并更新
+            let updated_json = serde_json::to_string(&filtered_nodes)
+                .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+            conn_guard.execute(
+                "UPDATE recursive_conversations SET nodes_data = ?1, updated_at = ?2 WHERE id = ?3",
+                params![updated_json, now, conv_id],
+            )?;
+
+            return Ok(());
+        }
+    }
+
+    Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
 }
 
 /// 获取从根节点到指定节点的路径（用于构建上下文）
@@ -311,35 +402,43 @@ pub fn get_node_path_to_root(node_id: &str) -> Result<Vec<RecursiveNode>, Persis
         .lock()
         .map_err(|e| PersistenceError::DatabaseError(format!("Failed to lock connection: {}", e)))?;
 
-    let mut path = Vec::new();
-    let mut current_id = Some(node_id.to_string());
+    // 查询所有会话，找到包含该节点的会话
+    let mut stmt = conn_guard.prepare(
+        "SELECT id, nodes_data FROM recursive_conversations"
+    )?;
 
-    // 从当前节点向上遍历到根节点
-    while let Some(id) = current_id {
-        let node = conn_guard.query_row(
-            "SELECT id, conversation_id, parent_id, role, content, expanded, created_at
-             FROM recursive_nodes
-             WHERE id = ?1",
-            [&id],
-            |row| {
-                Ok(RecursiveNode {
-                    id: row.get(0)?,
-                    conversation_id: row.get(1)?,
-                    parent_id: row.get(2)?,
-                    role: row.get(3)?,
-                    content: row.get(4)?,
-                    expanded: row.get(5)?,
-                    created_at: row.get(6)?,
-                })
-            },
-        )?;
+    let conversations: Vec<(i64, String)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
 
-        current_id = node.parent_id.clone();
-        path.push(node);
+    for (conv_id, nodes_json) in conversations {
+        let nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
+
+        // 检查节点是否在这个会话中
+        if nodes.iter().any(|n| n.id == node_id) {
+            // 构建路径
+            let mut path = Vec::new();
+            let mut current_id = Some(node_id.to_string());
+
+            while let Some(id) = current_id {
+                if let Some(node) = nodes.iter().find(|n| n.id == id) {
+                    let mut node_clone = node.clone();
+                    node_clone.conversation_id = Some(conv_id);
+                    current_id = node_clone.parent_id.clone();
+                    path.push(node_clone);
+                } else {
+                    break;
+                }
+            }
+
+            // 反转路径，使其从根节点到当前节点
+            path.reverse();
+            return Ok(path);
+        }
     }
 
-    // 反转路径，使其从根节点到当前节点
-    path.reverse();
-
-    Ok(path)
+    Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
 }

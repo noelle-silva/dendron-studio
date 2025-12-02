@@ -154,6 +154,7 @@ pub struct Message {
 pub struct RecursiveConversation {
     pub id: Option<i64>,
     pub title: String,
+    pub nodes_data: String,  // JSON 数组存储所有节点
     pub created_at: i64,
     pub updated_at: i64,
 }
@@ -171,7 +172,8 @@ pub struct RecursiveConversationInfo {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RecursiveNode {
     pub id: String,
-    pub conversation_id: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversation_id: Option<i64>,  // JSON 中不需要，但保留兼容性
     pub parent_id: Option<String>,
     pub role: String,  // "user" or "ai" or "draft"
     pub content: String,
