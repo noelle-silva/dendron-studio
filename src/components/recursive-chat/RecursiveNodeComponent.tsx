@@ -1,10 +1,12 @@
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Handle, Position } from 'reactflow';
-import { Box, Paper, Typography, Avatar } from '@mui/material';
-import { Person as PersonIcon, SmartToy as BotIcon } from '@mui/icons-material';
+import { Box, Paper, Typography, Avatar, IconButton } from '@mui/material';
+import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess } from '@mui/icons-material';
+import { invoke } from '@tauri-apps/api/core';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
-import { updateNodeSize } from '@/store/recursiveChatSlice';
+import { updateNodeSize, updateNodeExpanded } from '@/store/recursiveChatSlice';
+import { MessageContent } from '@/components/chat/MessageContent';
 
 interface RecursiveNodeComponentProps {
   data: {
@@ -21,6 +23,19 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
 
   // 测量节点尺寸的 ref
   const nodeRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+
+  // 是否需要显示展开/收起按钮
+  const [needsToggle, setNeedsToggle] = useState(false);
+
+  // 检测内容是否需要展开/收起按钮
+  useEffect(() => {
+    if (contentRef.current) {
+      const { scrollHeight } = contentRef.current;
+      // 内容高度超过120px时显示按钮
+      setNeedsToggle(scrollHeight > 120);
+    }
+  }, [node.content]);
 
   // 测量并上报节点尺寸
   useEffect(() => {
@@ -50,26 +65,47 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     return () => {
       resizeObserver.disconnect();
     };
-  }, [node.id, node.content, dispatch]); // content 变化时重新测量
+  }, [node.id, node.content, node.expanded, dispatch]); // expanded 变化时重新测量
 
-  // 截取内容前100个字符用于预览
-  const previewContent = node.content.slice(0, 100) + (node.content.length > 100 ? '...' : '');
+  // 处理展开/收起
+  const handleToggleExpanded = async (e: React.MouseEvent) => {
+    e.stopPropagation(); // 阻止触发节点选中
+
+    const newExpanded = !node.expanded;
+
+    // 更新 Redux
+    dispatch(updateNodeExpanded({
+      id: node.id,
+      expanded: newExpanded
+    }));
+
+    // 更新数据库
+    try {
+      await invoke('update_recursive_node_expanded', {
+        nodeId: node.id,
+        expanded: newExpanded
+      });
+    } catch (error) {
+      console.error('Failed to update node expanded state:', error);
+    }
+  };
 
   return (
     <Paper
       ref={nodeRef}
       sx={{
-        width: 280,
+        width: node.expanded ? 600 : 280,  // 展开时更宽
         minHeight: 120,
         p: 2,
         cursor: 'pointer',
         border: 2,
         borderColor: isSelected ? 'primary.main' : 'divider',
+        position: 'relative',
         '&:hover': {
           borderColor: 'primary.light',
           boxShadow: 3,
         },
-        transition: 'all 0.2s',
+        transition: 'all 0.3s ease',  // 宽度和高度都有动画
       }}
       onClick={onSelect}
       elevation={isSelected ? 8 : 2}
@@ -92,20 +128,58 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
         </Typography>
       </Box>
 
-      {/* 内容预览 */}
-      <Typography
-        variant="body2"
+      {/* 内容区域 */}
+      <Box
+        ref={contentRef}
         sx={{
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          display: '-webkit-box',
-          WebkitLineClamp: 3,
-          WebkitBoxOrient: 'vertical',
-          wordBreak: 'break-word',
+          position: 'relative',
+          maxHeight: node.expanded ? '600px' : '120px',
+          overflow: node.expanded ? 'auto' : 'hidden',
+          transition: 'max-height 0.3s ease',
+          pr: needsToggle ? 3 : 0, // 为按钮留出空间
+          // 收起状态的渐变遮罩
+          ...(!node.expanded && needsToggle && {
+            '&::after': {
+              content: '""',
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: '40px',
+              background: 'linear-gradient(to bottom, transparent, rgba(255, 255, 255, 0.95))',
+              pointerEvents: 'none',
+            }
+          })
         }}
       >
-        {previewContent}
-      </Typography>
+        <MessageContent
+          content={node.content}
+          role={node.role === 'user' ? 'user' : 'assistant'}
+          fontSize={14}
+        />
+      </Box>
+
+      {/* 展开/收起按钮 */}
+      {needsToggle && (
+        <IconButton
+          size="small"
+          onClick={handleToggleExpanded}
+          sx={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            bgcolor: 'background.paper',
+            boxShadow: 1,
+            '&:hover': {
+              bgcolor: 'action.hover',
+              boxShadow: 2,
+            },
+            zIndex: 1,
+          }}
+        >
+          {node.expanded ? <ExpandLess fontSize="small" /> : <ExpandMore fontSize="small" />}
+        </IconButton>
+      )}
 
       <Handle type="source" position={Position.Right} />
     </Paper>

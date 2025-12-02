@@ -106,6 +106,7 @@ pub fn run() {
             request_system::tauri_bridge::send_conversation_message,
             request_system::tauri_bridge::send_conversation_message_stream,
             request_system::tauri_bridge::send_recursive_node_message,
+            request_system::tauri_bridge::send_recursive_node_message_stream,
             request_system::tauri_bridge::get_available_models,
         ])
         .run(tauri::generate_context!())

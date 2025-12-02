@@ -102,6 +102,13 @@ const recursiveChatSlice = createSlice({
       }
     },
 
+    updateNodeContent(state, action: PayloadAction<{ id: string; content: string }>) {
+      const node = state.nodes[action.payload.id];
+      if (node) {
+        node.content = action.payload.content;
+      }
+    },
+
     deleteNode(state, action: PayloadAction<string>) {
       delete state.nodes[action.payload];
       if (state.selectedNodeId === action.payload) {
@@ -147,6 +154,7 @@ export const {
   loadNodes,
   addNode,
   updateNodeExpanded,
+  updateNodeContent,
   deleteNode,
   updateNodeSize,
   setSelectedNode,

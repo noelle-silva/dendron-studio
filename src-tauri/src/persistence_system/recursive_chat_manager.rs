@@ -160,7 +160,7 @@ pub fn create_node(
         parent_id,
         role,
         content,
-        expanded: true,
+        expanded: false, // 默认收起
         created_at: now,
     });
 

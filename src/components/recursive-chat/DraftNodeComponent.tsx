@@ -4,9 +4,11 @@ import { Handle, Position } from 'reactflow';
 import { Box, Paper, TextField, Button, MenuItem, Select, FormControl, InputLabel, CircularProgress } from '@mui/material';
 import { Send as SendIcon, Close as CloseIcon } from '@mui/icons-material';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import type { RootState } from '@/ui_system/modules/store_module';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
-import { deleteNode, setSelectedNode, updateNodeSize } from '@/store/recursiveChatSlice';
+import { deleteNode, setSelectedNode, updateNodeSize, updateNodeContent } from '@/store/recursiveChatSlice';
+import { sendRecursiveNodeMessageStream } from '@/ui_system/modules/request_client/chat';
 
 interface DraftNodeComponentProps {
   data: {
@@ -77,36 +79,28 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   };
 
   const handleSend = async () => {
-    if (!content.trim() || isSending) return;
+    if (!content.trim() || isSending || !selectedRoleId) return;
 
     setIsSending(true);
     const userContent = content.trim();
 
     try {
-      console.log('[DraftNode] 开始发送流程');
       let conversationId = currentConversationId;
 
       // 如果没有会话ID，先创建会话
       if (!conversationId) {
-        console.log('[DraftNode] 没有会话ID，开始创建会话');
         conversationId = await invoke<number>('create_recursive_conversation', {
-          title: userContent.slice(0, 30), // 使用消息的前30字符作为标题
+          title: userContent.slice(0, 30),
         });
-        console.log('[DraftNode] 会话创建成功，ID:', conversationId);
 
         // 重新从数据库加载会话列表
         const convs = await invoke('get_all_recursive_conversations');
         dispatch({ type: 'recursiveChat/loadConversations', payload: convs });
-      } else {
-        console.log('[DraftNode] 使用现有会话ID:', conversationId);
+        dispatch({ type: 'recursiveChat/setCurrentConversation', payload: conversationId });
       }
 
       // 创建用户节点并保存到数据库
-      console.log('[DraftNode] 开始创建用户节点');
       const userNodeId = crypto.randomUUID();
-      console.log('[DraftNode] 用户节点ID:', userNodeId);
-      console.log('[DraftNode] 用户节点的父节点ID:', node.parent_id);
-
       await invoke('create_recursive_node', {
         id: userNodeId,
         conversationId: conversationId,
@@ -114,38 +108,91 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         role: 'user',
         content: userContent,
       });
-      console.log('[DraftNode] 用户节点创建成功');
 
-      // 创建AI回复节点（内容暂时为占位符）
-      console.log('[DraftNode] 开始创建AI节点');
+      // 创建AI节点（内容初始为"思考中..."）
       const aiNodeId = crypto.randomUUID();
-      console.log('[DraftNode] AI节点ID:', aiNodeId);
-
       await invoke('create_recursive_node', {
         id: aiNodeId,
         conversationId: conversationId,
         parentId: userNodeId, // AI节点的父节点是用户节点
         role: 'ai',
-        content: '[AI 回复占位符 - 待实现真实调用]',
+        content: '思考中...',
       });
-      console.log('[DraftNode] AI节点创建成功');
 
-      // 重新加载节点（不切换会话，避免清空节点后不重新加载的问题）
-      console.log('[DraftNode] 重新加载节点');
+      // 重新加载节点，显示用户节点和AI占位节点
       const nodesList = await invoke('get_recursive_nodes', {
         conversationId: conversationId,
       });
       dispatch({ type: 'recursiveChat/loadNodes', payload: nodesList });
 
-      // 选中新创建的AI节点
+      // 删除草稿节点
+      dispatch(deleteNode(node.id));
+
+      // 选中AI节点
       dispatch(setSelectedNode(aiNodeId));
-      console.log('[DraftNode] 发送流程完成');
+
+      // 设置流式监听器
+      let streamingContent = '';
+
+      const unlistenChunk = await listen<string>('recursive-message-chunk', (event) => {
+        streamingContent += event.payload;
+        // 实时更新AI节点内容
+        dispatch(updateNodeContent({
+          id: aiNodeId,
+          content: streamingContent,
+        }));
+      });
+
+      const unlistenComplete = await listen<{ content: string }>('recursive-message-complete', async (event) => {
+        // 更新数据库中的AI节点内容
+        await invoke('update_recursive_node_content', {
+          nodeId: aiNodeId,
+          content: event.payload.content,
+        });
+
+        // 确保Redux状态是最终内容
+        dispatch(updateNodeContent({
+          id: aiNodeId,
+          content: event.payload.content,
+        }));
+
+        // 清理监听器
+        unlistenChunk();
+        unlistenComplete();
+        unlistenError();
+
+        setIsSending(false);
+      });
+
+      const unlistenError = await listen<string>('recursive-message-error', async (event) => {
+        const errorContent = `错误: ${event.payload}`;
+
+        // 更新AI节点为错误内容
+        await invoke('update_recursive_node_content', {
+          nodeId: aiNodeId,
+          content: errorContent,
+        });
+
+        dispatch(updateNodeContent({
+          id: aiNodeId,
+          content: errorContent,
+        }));
+
+        // 清理监听器
+        unlistenChunk();
+        unlistenComplete();
+        unlistenError();
+
+        setIsSending(false);
+        alert(`AI请求失败: ${event.payload}`);
+      });
+
+      // 发送流式请求
+      await sendRecursiveNodeMessageStream(userNodeId, selectedRoleId);
 
     } catch (error) {
       console.error('[DraftNode] 发送失败:', error);
       alert(`发送失败: ${error}`);
-    } finally {
-      console.log('[DraftNode] 设置 isSending = false');
       setIsSending(false);
     }
   };

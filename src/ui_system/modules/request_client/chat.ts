@@ -55,3 +55,20 @@ export async function sendConversationMessageStream(
     imagePaths: imagePaths || [],
   });
 }
+
+/**
+ * 发送递归节点消息（流式）
+ * 通过事件监听获取流式响应和完成通知
+ *
+ * @param nodeId 用户节点 ID
+ * @param roleId AI 角色 ID
+ */
+export async function sendRecursiveNodeMessageStream(
+  nodeId: string,
+  roleId: number
+): Promise<void> {
+  return invoke('send_recursive_node_message_stream', {
+    nodeId,
+    roleId,
+  });
+}

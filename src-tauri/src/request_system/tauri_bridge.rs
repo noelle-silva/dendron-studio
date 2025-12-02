@@ -296,3 +296,47 @@ pub async fn send_recursive_node_message(
     Ok(reply)
 }
 
+/// Tauri Command: 发送递归节点消息（流式）
+#[tauri::command]
+pub async fn send_recursive_node_message_stream(
+    app: AppHandle,
+    node_id: String,
+    role_id: i64,
+) -> Result<(), String> {
+    // 调用 request_system 发送流式请求
+    let stream = super::send_recursive_node_message_stream(role_id, node_id)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // 在后台处理流式响应
+    tokio::spawn(async move {
+        let mut stream = Box::pin(stream);
+        let mut full_response = String::new();
+
+        while let Some(result) = stream.next().await {
+            match result {
+                Ok(chunk) => {
+                    full_response.push_str(&chunk);
+                    // 发送文本块事件
+                    if let Err(e) = app.emit("recursive-message-chunk", chunk) {
+                        eprintln!("Failed to emit recursive-message-chunk: {}", e);
+                        break;
+                    }
+                }
+                Err(e) => {
+                    // 发送错误事件
+                    let _ = app.emit("recursive-message-error", e.to_string());
+                    return;
+                }
+            }
+        }
+
+        // 流式结束后，发送完成事件，包含完整响应
+        let _ = app.emit("recursive-message-complete", serde_json::json!({
+            "content": full_response
+        }));
+    });
+
+    Ok(())
+}
+

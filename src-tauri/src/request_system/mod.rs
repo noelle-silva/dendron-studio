@@ -416,3 +416,69 @@ pub async fn get_available_models(provider_id: i64) -> Result<Vec<String>, Reque
 
     Ok(models)
 }
+
+/// 发送递归节点消息（流式，包含从根节点到当前节点的路径）
+///
+/// # 参数
+/// - `role_id`: AI 角色 ID
+/// - `node_id`: 当前节点 ID（通常是用户刚创建的节点）
+///
+/// # 返回
+/// - `Stream<Item = Result<String, RequestError>>`: 文本块流
+/// - `Err(RequestError)`: 请求过程中的错误
+///
+/// # 功能
+/// 1. 获取从根节点到当前节点的路径
+/// 2. 构造完整消息列表：系统提示词 + 路径上的所有节点
+/// 3. 发送流式请求
+pub async fn send_recursive_node_message_stream(
+    role_id: i64,
+    node_id: String,
+) -> Result<impl Stream<Item = Result<String, RequestError>>, RequestError> {
+    // 1. 获取从根节点到当前节点的路径
+    let nodes = crate::persistence_system::recursive_chat_manager::get_node_path_to_root(&node_id)
+        .map_err(|e| RequestError::DatabaseError(format!("Failed to get node path: {}", e)))?;
+
+    // 2. 加载角色配置
+    let config = config_manager::load_role_config(role_id)?;
+
+    // 3. 提取配置参数
+    let api_key = config.api_key;
+    let base_url = config.base_url;
+    let model = config.model;
+    let system_prompt = config.system_prompt;
+    let temperature = config.temperature;
+    let max_tokens = config.max_tokens;
+    let top_p = config.top_p;
+    let top_k = config.top_k;
+
+    // 4. 构造完整消息列表
+    let mut messages = vec![
+        message_builder::create_text_message("system", &system_prompt)
+    ];
+
+    for node in nodes {
+        let role = if node.role == "user" { "user" } else { "assistant" };
+        messages.push(
+            message_builder::create_text_message(role, &node.content)
+        );
+    }
+
+    // 5. 构造请求（流式）
+    let request = request_builder::build_chat_request(
+        messages,
+        model,
+        temperature,
+        max_tokens,
+        top_p,
+        top_k,
+        Some(true),
+    );
+
+    // 6. 发送流式请求
+    let timeout = timeout_control::streaming_timeout();
+    let response = http_sender::send_request_stream(request, api_key, base_url, timeout).await?;
+
+    // 7. 返回处理后的流
+    Ok(stream_handler::handle_stream(response))
+}
