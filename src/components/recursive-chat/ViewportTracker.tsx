@@ -6,7 +6,7 @@ interface ViewportTrackerProps {
 }
 
 /**
- * 视角追踪组件:当选中节点超出死区时,移动镜头将节点拉回到视野边界
+ * 视角追踪组件:将选中节点始终移动到镜头中心
  */
 export function ViewportTracker({ selectedNodeId }: ViewportTrackerProps) {
   const { setCenter, getViewport, getNode } = useReactFlow();
@@ -30,63 +30,24 @@ export function ViewportTracker({ selectedNodeId }: ViewportTrackerProps) {
 
     // 获取当前视口信息
     const viewport = getViewport();
-    const { x: viewportX, y: viewportY, zoom } = viewport;
+    const { zoom } = viewport;
 
-    // 获取视口尺寸
+    // 计算节点中心的世界坐标
+    const nodeWidth = node.style?.width ? Number(node.style.width) : node.width || 400;
+    const nodeHeight = node.style?.height ? Number(node.style.height) : node.height || 120;
+    const targetWorldX = node.position.x + nodeWidth / 2;
+    const targetWorldY = node.position.y + nodeHeight / 2;
+
+    // 获取当前视口中心的世界坐标
     const flowElement = document.querySelector('.react-flow__viewport')?.parentElement;
     if (!flowElement) return;
     const viewportWidth = flowElement.clientWidth;
     const viewportHeight = flowElement.clientHeight;
 
-    // 定义死区:视口中心90%区域
-    const deadzoneWidthPercent = 0.9;
-    const deadzoneHeightPercent = 0.9;
-    const deadzoneLeft = viewportWidth * (0.5 - deadzoneWidthPercent / 2);
-    const deadzoneRight = viewportWidth * (0.5 + deadzoneWidthPercent / 2);
-    const deadzoneTop = viewportHeight * (0.5 - deadzoneHeightPercent / 2);
-    const deadzoneBottom = viewportHeight * (0.5 + deadzoneHeightPercent / 2);
-
-    // 计算节点在视口中的位置
-    const nodeWidth = node.style?.width ? Number(node.style.width) : node.width || 400;
-    const nodeHeight = node.style?.height ? Number(node.style.height) : node.height || 120;
-    const nodeCenterX = (node.position.x + nodeWidth / 2) * zoom + viewportX;
-    const nodeCenterY = (node.position.y + nodeHeight / 2) * zoom + viewportY;
-
-    // 检查是否在死区内
-    const isInDeadzone =
-      nodeCenterX >= deadzoneLeft &&
-      nodeCenterX <= deadzoneRight &&
-      nodeCenterY >= deadzoneTop &&
-      nodeCenterY <= deadzoneBottom;
-
-    // 如果在死区内,不移动
-    if (isInDeadzone) return;
-
-    // 计算目标位置:将节点拉到死区边界
-    let targetViewportX = nodeCenterX;
-    let targetViewportY = nodeCenterY;
-
-    // X轴调整
-    if (nodeCenterX < deadzoneLeft) {
-      targetViewportX = deadzoneLeft;
-    } else if (nodeCenterX > deadzoneRight) {
-      targetViewportX = deadzoneRight;
-    }
-
-    // Y轴调整
-    if (nodeCenterY < deadzoneTop) {
-      targetViewportY = deadzoneTop;
-    } else if (nodeCenterY > deadzoneBottom) {
-      targetViewportY = deadzoneBottom;
-    }
-
-    // 将视口坐标转换回世界坐标
-    const targetWorldX = (targetViewportX - viewportX) / zoom;
-    const targetWorldY = (targetViewportY - viewportY) / zoom;
+    const currentWorldX = (viewportWidth / 2 - viewport.x) / zoom;
+    const currentWorldY = (viewportHeight / 2 - viewport.y) / zoom;
 
     // 计算移动距离
-    const currentWorldX = (viewportWidth / 2 - viewportX) / zoom;
-    const currentWorldY = (viewportHeight / 2 - viewportY) / zoom;
     const distance = Math.sqrt(
       Math.pow(targetWorldX - currentWorldX, 2) +
       Math.pow(targetWorldY - currentWorldY, 2)
