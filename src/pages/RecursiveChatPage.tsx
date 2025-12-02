@@ -29,10 +29,11 @@ import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChat
 import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNodeComponent';
 import { DraftNodeComponent } from '@/components/recursive-chat/DraftNodeComponent';
 import { ContextPathViewer } from '@/components/recursive-chat/ContextPathViewer';
+import { ViewportTracker } from '@/components/recursive-chat/ViewportTracker';
 import { calculateTreeLayout } from '@/utils/treeLayout';
 import { findNextNodeInDirection } from '@/utils/treeNavigation';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
-import { getContextPath, getAllNodeIds, getSiblingNodeIds } from '@/utils/keyboardUtils';
+import { getContextPath, getAllNodeIds } from '@/utils/keyboardUtils';
 import { loadShortcuts } from '@/store/keyboardShortcutsSlice';
 import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
 
@@ -149,7 +150,29 @@ export function RecursiveChatPage() {
 
     setNodes(flowNodes);
     setEdges(flowEdges);
-  }, [stateNodes, selectedNodeId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stateNodes]);
+
+  // 仅更新选中状态,不重新创建节点
+  useEffect(() => {
+    setNodes((nds) =>
+      nds.map((node) => ({
+        ...node,
+        data: {
+          ...node.data,
+          isSelected: node.id === selectedNodeId,
+        },
+      }))
+    );
+
+    setEdges((eds) =>
+      eds.map((edge) => ({
+        ...edge,
+        animated: selectedNodeId ? isNodeInPath(edge.target) : false,
+      }))
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedNodeId]);
 
   // 方向键导航
   useEffect(() => {
@@ -203,7 +226,7 @@ export function RecursiveChatPage() {
   }, [selectedNodeId, stateNodes, dispatch]);
 
   // 检查节点是否在选中节点的路径上
-  const isNodeInPath = (nodeId: string): boolean => {
+  const isNodeInPath = useCallback((nodeId: string): boolean => {
     if (!selectedNodeId) return false;
 
     let current: RecursiveNode | undefined = stateNodes[selectedNodeId];
@@ -212,7 +235,7 @@ export function RecursiveChatPage() {
       current = current.parent_id ? stateNodes[current.parent_id] : undefined;
     }
     return false;
-  };
+  }, [selectedNodeId, stateNodes]);
 
   // 创建新会话 - 清空状态并创建一个草稿节点
   const handleCreateNewConversation = () => {
@@ -462,6 +485,7 @@ export function RecursiveChatPage() {
         >
           <Controls />
           <Background />
+          <ViewportTracker selectedNodeId={selectedNodeId} />
         </ReactFlow>
 
         {/* 左上角菜单按钮 */}
