@@ -1,4 +1,4 @@
-import { useEffect, useCallback } from 'react';
+import { useEffect, useCallback, useRef } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import { Box, Paper, IconButton, Tooltip, Button, Fab } from '@mui/material';
 import { Add as AddIcon, Menu as MenuIcon } from '@mui/icons-material';
@@ -28,6 +28,7 @@ import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNod
 import { DraftNodeComponent } from '@/components/recursive-chat/DraftNodeComponent';
 import { ContextPathViewer } from '@/components/recursive-chat/ContextPathViewer';
 import { calculateTreeLayout } from '@/utils/treeLayout';
+import { findNextNodeInDirection } from '@/utils/treeNavigation';
 
 const nodeTypes: NodeTypes = {
   recursiveNode: RecursiveNodeComponent,
@@ -47,6 +48,9 @@ export function RecursiveChatPage() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+
+  // 保存位置信息的引用，用于方向键导航
+  const positionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
 
   // 加载会话列表
   useEffect(() => {
@@ -92,6 +96,9 @@ export function RecursiveChatPage() {
     // 使用自动布局算法计算位置
     const positions = calculateTreeLayout(stateNodes);
 
+    // 保存位置信息到 ref，供方向键导航使用
+    positionsRef.current = positions;
+
     // 转换为 React Flow 节点
     const flowNodes: Node[] = nodesList.map((node) => {
       const position = positions.get(node.id) || { x: 0, y: 0 };
@@ -126,6 +133,57 @@ export function RecursiveChatPage() {
     setNodes(flowNodes);
     setEdges(flowEdges);
   }, [stateNodes, selectedNodeId]);
+
+  // 方向键导航
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // 如果用户在输入框中，不处理方向键
+      const target = event.target as HTMLElement;
+      if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA') {
+        return;
+      }
+
+      // 如果没有选中节点，不处理
+      if (!selectedNodeId) return;
+
+      let direction: 'up' | 'down' | 'left' | 'right' | null = null;
+
+      switch (event.key) {
+        case 'ArrowUp':
+          direction = 'up';
+          break;
+        case 'ArrowDown':
+          direction = 'down';
+          break;
+        case 'ArrowLeft':
+          direction = 'left';
+          break;
+        case 'ArrowRight':
+          direction = 'right';
+          break;
+        default:
+          return;
+      }
+
+      if (direction) {
+        event.preventDefault(); // 阻止默认的滚动行为
+
+        const nextNodeId = findNextNodeInDirection(
+          selectedNodeId,
+          direction,
+          stateNodes,
+          positionsRef.current
+        );
+
+        if (nextNodeId) {
+          dispatch(setSelectedNode(nextNodeId));
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [selectedNodeId, stateNodes, dispatch]);
 
   // 检查节点是否在选中节点的路径上
   const isNodeInPath = (nodeId: string): boolean => {
