@@ -334,27 +334,21 @@ export function RecursiveChatPage() {
 
   // 切换到上一个会话
   const handlePreviousConversation = () => {
-    if (conversations.length === 0) return;
+    if (conversations.length === 0 || !currentConversationId) return;
 
     const currentIndex = conversations.findIndex(conv => conv.id === currentConversationId);
-    if (currentIndex > 0) {
-      dispatch(setCurrentConversation(conversations[currentIndex - 1].id));
-    } else if (currentIndex === -1 && conversations.length > 0) {
-      // 如果当前没有选中会话，选择最后一个
-      dispatch(setCurrentConversation(conversations[conversations.length - 1].id));
+    if (currentIndex !== -1 && currentIndex < conversations.length - 1) {
+      dispatch(setCurrentConversation(conversations[currentIndex + 1].id));
     }
   };
 
   // 切换到下一个会话
   const handleNextConversation = () => {
-    if (conversations.length === 0) return;
+    if (conversations.length === 0 || !currentConversationId) return;
 
     const currentIndex = conversations.findIndex(conv => conv.id === currentConversationId);
-    if (currentIndex !== -1 && currentIndex < conversations.length - 1) {
-      dispatch(setCurrentConversation(conversations[currentIndex + 1].id));
-    } else if (currentIndex === -1 && conversations.length > 0) {
-      // 如果当前没有选中会话，选择第一个
-      dispatch(setCurrentConversation(conversations[0].id));
+    if (currentIndex > 0) {
+      dispatch(setCurrentConversation(conversations[currentIndex - 1].id));
     }
   };
 
@@ -546,7 +540,7 @@ export function RecursiveChatPage() {
             <span>
               <IconButton
                 onClick={handlePreviousConversation}
-                disabled={conversations.length === 0}
+                disabled={!currentConversationId}
                 sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
               >
                 <NavigateBeforeIcon />
@@ -559,7 +553,7 @@ export function RecursiveChatPage() {
             <span>
               <IconButton
                 onClick={handleNextConversation}
-                disabled={conversations.length === 0}
+                disabled={!currentConversationId}
                 sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
               >
                 <NavigateNextIcon />
