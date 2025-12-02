@@ -1,11 +1,10 @@
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
 
-// 树形自动布局算法（类似思维导图）- 支持动态节点尺寸
+// 树形自动布局算法（类似思维导图）- 支持动态节点尺寸,同层级节点左对齐
 export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<string, { x: number; y: number }> {
   const positions = new Map<string, { x: number; y: number }>();
 
   // 配置
-  const FIXED_NODE_WIDTH = 400;  // 固定宽度,不使用measured_width
   const DEFAULT_NODE_HEIGHT = 120;
   const HORIZONTAL_GAP = 80;
   const VERTICAL_GAP = 40;
@@ -38,6 +37,34 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
     }
   });
 
+  // 计算节点的层级深度
+  const nodeDepthMap = new Map<string, number>();
+  const calculateDepth = (nodeId: string, depth: number) => {
+    nodeDepthMap.set(nodeId, depth);
+    const children = childrenMap.get(nodeId) || [];
+    children.forEach(child => calculateDepth(child.id, depth + 1));
+  };
+  rootNodes.forEach(root => calculateDepth(root.id, 0));
+
+  // 计算每一层的X坐标(所有同层节点左对齐)
+  const layerXPositions = new Map<number, number>();
+  const maxDepth = Math.max(...Array.from(nodeDepthMap.values()));
+
+  for (let depth = 0; depth <= maxDepth; depth++) {
+    if (depth === 0) {
+      layerXPositions.set(0, ROOT_X);
+    } else {
+      // 前一层的X + 前一层最大宽度 + 间隙
+      const prevLayerX = layerXPositions.get(depth - 1) || ROOT_X;
+      const prevLayerNodes = nodesList.filter(n => nodeDepthMap.get(n.id) === depth - 1);
+      const maxWidthInPrevLayer = Math.max(
+        ...prevLayerNodes.map(n => getNodeSize(n.id).width),
+        600 // 默认最大宽度
+      );
+      layerXPositions.set(depth, prevLayerX + maxWidthInPrevLayer + HORIZONTAL_GAP);
+    }
+  }
+
   // 计算每个节点的子树高度（包含所有子树的真实高度）
   const calculateSubtreeHeight = (nodeId: string): number => {
     const children = childrenMap.get(nodeId) || [];
@@ -53,8 +80,11 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
     return Math.max(nodeSize.height, childrenTotalHeight + gaps);
   };
 
-  // 递归布局函数
-  const layoutNode = (nodeId: string, x: number, y: number) => {
+  // 递归布局函数(使用层级对齐的X坐标)
+  const layoutNode = (nodeId: string, y: number) => {
+    const depth = nodeDepthMap.get(nodeId) || 0;
+    const x = layerXPositions.get(depth) || ROOT_X;
+
     positions.set(nodeId, { x, y });
 
     const children = childrenMap.get(nodeId) || [];
@@ -73,7 +103,7 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
       const childSize = getNodeSize(child.id);
       const childY = currentY + childSubtreeHeight / 2 - childSize.height / 2;
 
-      layoutNode(child.id, x + nodeSize.width + HORIZONTAL_GAP, childY);
+      layoutNode(child.id, childY);
 
       currentY += childSubtreeHeight + VERTICAL_GAP;
     });
@@ -83,7 +113,7 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
   let currentRootY = ROOT_Y;
   rootNodes.forEach((rootNode) => {
     const subtreeHeight = calculateSubtreeHeight(rootNode.id);
-    layoutNode(rootNode.id, ROOT_X, currentRootY);
+    layoutNode(rootNode.id, currentRootY);
     currentRootY += subtreeHeight + VERTICAL_GAP * 2; // 根节点之间的间隔更大
   });
 

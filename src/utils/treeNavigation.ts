@@ -1,8 +1,25 @@
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
 
 /**
- * 方向键导航算法
- * 基于空间位置找到指定方向上最近的节点
+ * 计算节点的层级深度
+ */
+function calculateNodeDepth(
+  nodeId: string,
+  nodes: Record<string, RecursiveNode>
+): number {
+  let depth = 0;
+  let current = nodes[nodeId];
+
+  while (current?.parent_id) {
+    depth++;
+    current = nodes[current.parent_id];
+  }
+
+  return depth;
+}
+
+/**
+ * 方向键导航算法 (严格版: 左右只按父子关系,上下只在同层级)
  */
 export function findNextNodeInDirection(
   currentNodeId: string,
@@ -11,74 +28,105 @@ export function findNextNodeInDirection(
   positions: Map<string, { x: number; y: number }>
 ): string | null {
 
+  const currentNode = nodes[currentNodeId];
   const currentPos = positions.get(currentNodeId);
-  if (!currentPos) return null;
+  if (!currentPos || !currentNode) return null;
 
-  const candidates: Array<{ nodeId: string; score: number }> = [];
+  const currentDepth = calculateNodeDepth(currentNodeId, nodes);
 
-  // 遍历所有其他节点
-  Object.keys(nodes).forEach(nodeId => {
-    if (nodeId === currentNodeId) return;
+  switch (direction) {
+    case 'right': {
+      // 右箭头: 只跳到自己的直接子节点
+      const children = Object.values(nodes).filter(n => n.parent_id === currentNodeId);
 
-    const pos = positions.get(nodeId);
-    if (!pos) return;
+      if (children.length === 0) return null;
 
-    const dx = pos.x - currentPos.x;
-    const dy = pos.y - currentPos.y;
+      // 选择垂直距离最近的子节点
+      const childrenWithPos = children
+        .map(child => ({
+          node: child,
+          pos: positions.get(child.id)
+        }))
+        .filter(item => item.pos);
 
-    // 根据方向筛选候选节点
-    let isCandidate = false;
-    let primaryDistance = 0;
-    let secondaryDistance = 0;
+      if (childrenWithPos.length === 0) return null;
 
-    switch (direction) {
-      case 'right':
-        // 必须在右边 (dx > 0)
-        if (dx > 0) {
-          isCandidate = true;
-          primaryDistance = dx;           // 主要距离：水平距离
-          secondaryDistance = Math.abs(dy); // 次要距离：垂直偏移
-        }
-        break;
+      childrenWithPos.sort((a, b) => {
+        const dyA = Math.abs(a.pos!.y - currentPos.y);
+        const dyB = Math.abs(b.pos!.y - currentPos.y);
+        return dyA - dyB;
+      });
 
-      case 'left':
-        if (dx < 0) {
-          isCandidate = true;
-          primaryDistance = -dx;
-          secondaryDistance = Math.abs(dy);
-        }
-        break;
-
-      case 'down':
-        // 必须在下方 (dy > 0)
-        if (dy > 0) {
-          isCandidate = true;
-          primaryDistance = dy;
-          secondaryDistance = Math.abs(dx);
-        }
-        break;
-
-      case 'up':
-        if (dy < 0) {
-          isCandidate = true;
-          primaryDistance = -dy;
-          secondaryDistance = Math.abs(dx);
-        }
-        break;
+      return childrenWithPos[0].node.id;
     }
 
-    if (isCandidate) {
-      // 计算综合评分：主要距离 + 次要距离的权重
-      // 更偏向主方向上近的节点，但也考虑垂直偏移
-      const score = primaryDistance + secondaryDistance * 0.5;
-      candidates.push({ nodeId, score });
+    case 'left': {
+      // 左箭头: 只跳到自己的父节点
+      if (!currentNode.parent_id) return null;
+      return currentNode.parent_id;
     }
-  });
 
-  // 没有候选节点
-  if (candidates.length === 0) return null;
+    case 'down': {
+      // 下箭头: 只在同层级找下方最近的节点
+      const sameLevelNodes = Object.values(nodes).filter(n => {
+        if (n.id === currentNodeId) return false;
+        return calculateNodeDepth(n.id, nodes) === currentDepth;
+      });
 
-  // 选择评分最低（最近）的节点
-  candidates.sort((a, b) => a.score - b.score);
-  return candidates[0].nodeId;
+      const candidates = sameLevelNodes
+        .map(node => ({
+          node,
+          pos: positions.get(node.id)
+        }))
+        .filter(item => {
+          if (!item.pos) return false;
+          // 必须在下方
+          return item.pos.y > currentPos.y;
+        });
+
+      if (candidates.length === 0) return null;
+
+      // 选择垂直距离最近的
+      candidates.sort((a, b) => {
+        const dyA = a.pos!.y - currentPos.y;
+        const dyB = b.pos!.y - currentPos.y;
+        return dyA - dyB;
+      });
+
+      return candidates[0].node.id;
+    }
+
+    case 'up': {
+      // 上箭头: 只在同层级找上方最近的节点
+      const sameLevelNodes = Object.values(nodes).filter(n => {
+        if (n.id === currentNodeId) return false;
+        return calculateNodeDepth(n.id, nodes) === currentDepth;
+      });
+
+      const candidates = sameLevelNodes
+        .map(node => ({
+          node,
+          pos: positions.get(node.id)
+        }))
+        .filter(item => {
+          if (!item.pos) return false;
+          // 必须在上方
+          return item.pos.y < currentPos.y;
+        });
+
+      if (candidates.length === 0) return null;
+
+      // 选择垂直距离最近的
+      candidates.sort((a, b) => {
+        const dyA = currentPos.y - a.pos!.y;
+        const dyB = currentPos.y - b.pos!.y;
+        return dyA - dyB;
+      });
+
+      return candidates[0].node.id;
+    }
+
+    default:
+      return null;
+  }
 }
