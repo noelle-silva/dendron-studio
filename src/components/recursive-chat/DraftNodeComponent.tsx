@@ -20,7 +20,7 @@ interface DraftNodeComponentProps {
 
 export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   const dispatch = useDispatch();
-  const { node } = data;
+  const { node, isSelected } = data;
   const { currentConversationId } = useSelector((state: RootState) => state.recursiveChat);
 
   const [content, setContent] = useState(node.content);
@@ -217,8 +217,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         width: 320,
         p: 2,
         border: 2,
-        borderColor: 'primary.main',
+        borderColor: isSelected ? 'success.main' : 'primary.main',
         borderStyle: 'dashed',
+        boxShadow: isSelected ? '0 0 20px rgba(76, 175, 80, 0.6)' : undefined,
       }}
       elevation={4}
     >
