@@ -739,9 +739,8 @@ export function RecursiveChatPage() {
           </Tooltip>
         </Box>
 
-        {/* 右上角按钮组 */}
-        <Box sx={{ position: 'absolute', top: 16, right: 16, zIndex: 10, display: 'flex', gap: 1 }}>
-          {/* 添加子节点按钮 */}
+        {/* 添加子节点按钮 - 固定在右上角 */}
+        <Box sx={{ position: 'absolute', top: 16, right: rightSidebarCollapsed ? 72 : 16, zIndex: 10, transition: 'right 0.3s cubic-bezier(0.4, 0, 0.2, 1)' }}>
           <Tooltip title={selectedNodeId ? "在选中节点下添加子节点" : "请先选中一个节点"}>
             <span>
               <Fab
@@ -754,37 +753,71 @@ export function RecursiveChatPage() {
               </Fab>
             </span>
           </Tooltip>
-
-          {/* 切换右侧栏按钮 */}
-          <Tooltip title={rightSidebarCollapsed ? "展开右侧栏" : "收起右侧栏"}>
-            <IconButton
-              onClick={() => dispatch(toggleRightSidebar())}
-              sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
-            >
-              {rightSidebarCollapsed ? <ChevronLeftIcon /> : <ChevronRightIcon />}
-            </IconButton>
-          </Tooltip>
         </Box>
       </Box>
 
-      {/* 右侧上下文查看器 */}
-      {!rightSidebarCollapsed && (
-        <Paper
-          sx={{
-            width: 400,
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            borderRadius: 0,
-            borderLeft: 1,
-            borderColor: 'divider',
-            overflow: 'hidden',
-          }}
-        >
-          <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-            <ContextPathViewer />
-          </Box>
-        </Paper>
+      {/* 右侧上下文查看器 - 覆盖式侧边栏 */}
+      <Paper
+        sx={{
+          position: 'absolute',
+          right: 0,
+          top: 0,
+          width: 400,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          borderRadius: 0,
+          borderLeft: 1,
+          borderColor: 'divider',
+          overflow: 'hidden',
+          zIndex: 1000,
+          transform: rightSidebarCollapsed ? 'translateX(100%)' : 'translateX(0)',
+          transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          boxShadow: rightSidebarCollapsed ? 'none' : '-2px 0 8px rgba(0, 0, 0, 0.15)',
+        }}
+      >
+        {/* 侧边栏顶部按钮 */}
+        <Box sx={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          p: 1,
+          borderBottom: 1,
+          borderColor: 'divider',
+        }}>
+          <Box sx={{ fontWeight: 'medium', fontSize: '0.9rem', ml: 1 }}>上下文路径</Box>
+          <Tooltip title="收起右侧栏">
+            <IconButton
+              onClick={() => dispatch(toggleRightSidebar())}
+              size="small"
+            >
+              <ChevronRightIcon />
+            </IconButton>
+          </Tooltip>
+        </Box>
+
+        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+          <ContextPathViewer />
+        </Box>
+      </Paper>
+
+      {/* 展开右侧栏按钮 - 固定在右侧边缘 */}
+      {rightSidebarCollapsed && (
+        <Tooltip title="展开右侧栏">
+          <IconButton
+            onClick={() => dispatch(toggleRightSidebar())}
+            sx={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              zIndex: 1001,
+              bgcolor: 'background.paper',
+              boxShadow: 1,
+            }}
+          >
+            <ChevronLeftIcon />
+          </IconButton>
+        </Tooltip>
       )}
 
       {/* 右键菜单 */}
