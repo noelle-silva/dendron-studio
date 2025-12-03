@@ -1,5 +1,5 @@
-import { memo, useState, useEffect, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { memo, useState, useEffect, useRef, useMemo } from 'react';
+import { useDispatch, useSelector, shallowEqual } from 'react-redux';
 import { Handle, Position } from 'reactflow';
 import { Box, Paper, TextField, Button, MenuItem, Select, FormControl, InputLabel, CircularProgress } from '@mui/material';
 import { Send as SendIcon, Close as CloseIcon } from '@mui/icons-material';
@@ -7,14 +7,15 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { RootState } from '@/ui_system/modules/store_module';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
-import { deleteNode, setSelectedNode, updateNodeSize, updateNodeContent } from '@/store/recursiveChatSlice';
+import { deleteNode, setSelectedNode, updateNodeSize, updateNodeContent, setNodeStreaming, markNodeStreamingComplete } from '@/store/recursiveChatSlice';
 import { sendRecursiveNodeMessageStream, getModels } from '@/ui_system/modules/request_client/chat';
 import { aiConfig } from '@/ui_system/modules/persistence_client';
 import type { Role } from '@/ui_system/modules/persistence_client/types';
+import { makeSelectNode } from '@/store/recursiveChatSelectors';
 
 interface DraftNodeComponentProps {
   data: {
-    node: RecursiveNode;
+    nodeId: string; // 只传 ID（性能优化）
     isSelected: boolean;
     onSelect: () => void;
   };
@@ -22,10 +23,17 @@ interface DraftNodeComponentProps {
 
 export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   const dispatch = useDispatch();
-  const { node, isSelected } = data;
+  const { nodeId, isSelected } = data;
   const { currentConversationId, focusDraftInputTrigger } = useSelector((state: RootState) => state.recursiveChat);
 
-  const [content, setContent] = useState(node.content);
+  // 组件内部订阅自己的节点数据（细粒度订阅）
+  const selectNodeData = useMemo(() => makeSelectNode(), []);
+  const { node } = useSelector(
+    (state: RootState) => selectNodeData(state, nodeId),
+    shallowEqual
+  );
+
+  const [content, setContent] = useState(node?.content || '');
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
   const [isSending, setIsSending] = useState(false);
@@ -81,6 +89,8 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
   // 测量并上报节点尺寸
   useEffect(() => {
+    if (!node) return;
+
     const measureNode = () => {
       if (nodeRef.current) {
         const { offsetWidth, offsetHeight } = nodeRef.current;
@@ -107,7 +117,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
     return () => {
       resizeObserver.disconnect();
     };
-  }, [node.id, dispatch, content]); // content 变化时重新测量
+  }, [node, dispatch, content]); // content 变化时重新测量
 
   // 监听聚焦触发器
   useEffect(() => {
@@ -115,6 +125,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       inputRef.current.focus();
     }
   }, [focusDraftInputTrigger, isSelected]);
+
+  // 如果节点不存在，在所有 Hooks 执行后返回
+  if (!node) return null;
 
   const loadRoles = async () => {
     try {
@@ -129,7 +142,10 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   };
 
   const handleSend = async () => {
-    if (!content.trim() || isSending || !selectedRoleId) return;
+    if (!content.trim() || isSending || !selectedRoleId || !node) return;
+
+    // 在函数开始时保存 node 的引用，避免在异步操作中 node 变成 undefined
+    const currentNode = node;
 
     setIsSending(true);
     const userContent = content.trim();
@@ -162,7 +178,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       await invoke('create_recursive_node', {
         id: userNodeId,
         conversationId: conversationId,
-        parentId: node.parent_id, // 使用草稿节点的父节点
+        parentId: currentNode.parent_id, // 使用保存的节点引用
         role: 'user',
         content: userContent,
         aiRoleId: null,
@@ -190,24 +206,41 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       dispatch({ type: 'recursiveChat/loadNodes', payload: nodesList });
 
       // 删除草稿节点
-      dispatch(deleteNode(node.id));
+      dispatch(deleteNode(currentNode.id));
 
       // 选中AI节点
       dispatch(setSelectedNode(aiNodeId));
 
       // 设置流式监听器
       let streamingContent = '';
+      let updateTimer: NodeJS.Timeout | null = null;
+
+      // 标记开始流式传输
+      dispatch(setNodeStreaming({ id: aiNodeId, isStreaming: true }));
 
       const unlistenChunk = await listen<string>('recursive-message-chunk', (event) => {
         streamingContent += event.payload;
-        // 实时更新AI节点内容
-        dispatch(updateNodeContent({
-          id: aiNodeId,
-          content: streamingContent,
-        }));
+
+        // 节流更新：每 150ms 更新一次（平衡性能和实时性）
+        if (updateTimer) {
+          clearTimeout(updateTimer);
+        }
+
+        updateTimer = setTimeout(() => {
+          dispatch(updateNodeContent({
+            id: aiNodeId,
+            content: streamingContent,
+          }));
+          updateTimer = null;
+        }, 150);
       });
 
       const unlistenComplete = await listen<{ content: string }>('recursive-message-complete', async (event) => {
+        // 清理定时器
+        if (updateTimer) {
+          clearTimeout(updateTimer);
+        }
+
         // 更新数据库中的AI节点内容
         await invoke('update_recursive_node_content', {
           nodeId: aiNodeId,
@@ -219,6 +252,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
           id: aiNodeId,
           content: event.payload.content,
         }));
+
+        // 标记流式传输完成（触发布局重算）
+        dispatch(markNodeStreamingComplete(aiNodeId));
 
         // 清理监听器
         unlistenChunk();
@@ -262,12 +298,17 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   };
 
   const handleCancel = () => {
+    if (!node) return;
+
+    // 保存节点引用
+    const currentNode = node;
+
     // 删除草稿节点（仅前端状态，草稿节点从不持久化）
-    dispatch(deleteNode(node.id));
+    dispatch(deleteNode(currentNode.id));
 
     // 如果有父节点，选中父节点；否则清空选择
-    if (node.parent_id) {
-      dispatch(setSelectedNode(node.parent_id));
+    if (currentNode.parent_id) {
+      dispatch(setSelectedNode(currentNode.parent_id));
     } else {
       dispatch(setSelectedNode(null));
     }

@@ -39,6 +39,8 @@ import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { getContextPath, getAllNodeIds } from '@/utils/keyboardUtils';
 import { loadShortcuts } from '@/store/keyboardShortcutsSlice';
 import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
+import { selectAllNodeIds, selectLayoutVersion, selectEdgeStyle, selectSelectedNodeId } from '@/store/recursiveChatSelectors';
+import { useThrottle } from '@/hooks/useThrottle';
 
 const nodeTypes: NodeTypes = {
   recursiveNode: RecursiveNodeComponent,
@@ -51,11 +53,18 @@ export function RecursiveChatPage() {
     conversations,
     currentConversationId,
     nodes: stateNodes,
-    selectedNodeId,
     leftSidebarCollapsed,
     rightSidebarCollapsed,
-    edgeStyle,
   } = useSelector((state: RootState) => state.recursiveChat);
+
+  // 使用细粒度 selectors
+  const nodeIds = useSelector(selectAllNodeIds);
+  const selectedNodeId = useSelector(selectSelectedNodeId);
+  const edgeStyle = useSelector(selectEdgeStyle);
+  const layoutVersion = useSelector(selectLayoutVersion);
+
+  // 节流布局版本，避免过于频繁的布局重算
+  const layoutVersionThrottled = useThrottle(layoutVersion, 200);
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -114,44 +123,57 @@ export function RecursiveChatPage() {
     }
   };
 
-  // 将 Redux 状态的节点转换为 React Flow 节点和边
+  // ============================================
+  // 核心优化：将节点创建和更新分离，实现细粒度更新
+  // ============================================
+
+  // 缓存节点 data 创建函数（避免每次创建新函数）
+  const createNodeData = useCallback((nodeId: string, isSelected: boolean) => {
+    return {
+      nodeId, // 仅传 ID，组件内部自己订阅详细数据
+      isSelected,
+      onSelect: () => dispatch(setSelectedNode(nodeId)),
+    };
+  }, [dispatch]);
+
+  // 仅在节点 ID 列表变化时重建节点数组
   useEffect(() => {
-    const nodesList = Object.values(stateNodes);
-    if (nodesList.length === 0) {
+    if (nodeIds.length === 0) {
       setNodes([]);
       setEdges([]);
       return;
     }
 
-    // 使用自动布局算法计算位置
-    const positions = calculateTreeLayout(stateNodes);
+    // 过滤出存在于 stateNodes 中的有效节点 ID（避免已删除节点触发重渲染）
+    const validNodeIds = nodeIds.filter(id => stateNodes[id] !== undefined);
 
-    // 保存位置信息到 ref，供方向键导航使用
+    // 重新计算布局
+    const positions = calculateTreeLayout(stateNodes);
     positionsRef.current = positions;
 
-    // 转换为 React Flow 节点
-    const flowNodes: Node[] = nodesList.map((node) => {
-      const position = positions.get(node.id) || { x: 0, y: 0 };
+    // 创建 React Flow 节点（仅包含必要的不可变数据）
+    const flowNodes: Node[] = validNodeIds.map((nodeId) => {
+      const node = stateNodes[nodeId]!; // 已过滤，确保存在
+
+      const position = positions.get(nodeId) || { x: 0, y: 0 };
+
       return {
-        id: node.id,
+        id: nodeId,
         type: node.role === 'draft' ? 'draftNode' : 'recursiveNode',
         position,
-        data: {
-          node,
-          isSelected: node.id === selectedNodeId,
-          onSelect: () => dispatch(setSelectedNode(node.id)),
-        },
-        // 确保 React Flow 知道节点的尺寸以便碰撞检测
+        // data 只包含 nodeId，组件内部自己订阅详细数据
+        data: createNodeData(nodeId, nodeId === selectedNodeId),
         style: {
-          width: node.role === 'draft' ? 320 : (node.role === 'user' ? 400 : 600),  // draft=320, user=400, AI=600
+          width: node.role === 'draft' ? 320 : 600,
           height: node.measured_height || 120,
         },
       };
     });
 
-    // 转换为 React Flow 边
-    const flowEdges: Edge[] = nodesList
-      .filter(node => node.parent_id)
+    // 创建边（同样只使用有效节点）
+    const flowEdges: Edge[] = validNodeIds
+      .map(nodeId => stateNodes[nodeId]!)
+      .filter((node): node is RecursiveNode => !!node.parent_id)
       .map(node => {
         const isInPath = selectedNodeId ? isNodeInPath(node.id) : false;
         return {
@@ -169,10 +191,36 @@ export function RecursiveChatPage() {
 
     setNodes(flowNodes);
     setEdges(flowEdges);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stateNodes, edgeStyle]);
+  }, [nodeIds, edgeStyle, selectedNodeId, createNodeData, stateNodes]);
 
-  // 仅更新选中状态,不重新创建节点
+  // 仅当 layoutVersion 变化时重新计算布局（节流）
+  useEffect(() => {
+    if (nodes.length === 0) return;
+
+    const positions = calculateTreeLayout(stateNodes);
+    positionsRef.current = positions;
+
+    // 仅更新位置和尺寸，不重建 data
+    setNodes((prevNodes) =>
+      prevNodes.map((node) => {
+        const stateNode = stateNodes[node.id];
+        if (!stateNode) return node;
+
+        const position = positions.get(node.id) || node.position;
+
+        return {
+          ...node,
+          position,
+          style: {
+            ...node.style,
+            height: stateNode.measured_height || 120,
+          },
+        };
+      })
+    );
+  }, [layoutVersionThrottled, stateNodes]);
+
+  // 仅更新选中状态（不触发节点重建）
   useEffect(() => {
     setNodes((nds) =>
       nds.map((node) => ({
@@ -184,6 +232,7 @@ export function RecursiveChatPage() {
       }))
     );
 
+    // 更新边的高亮状态
     setEdges((eds) =>
       eds.map((edge) => {
         const isInPath = selectedNodeId ? isNodeInPath(edge.target) : false;
@@ -198,7 +247,6 @@ export function RecursiveChatPage() {
         };
       })
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedNodeId, edgeStyle]);
 
   // 方向键导航

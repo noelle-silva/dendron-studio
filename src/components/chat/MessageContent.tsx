@@ -1,5 +1,5 @@
 // AI消息内容渲染组件 - 支持Markdown、代码高亮、Mermaid图表、LaTeX公式等
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useMemo, memo } from 'react';
 import { marked } from 'marked';
 import mermaid from 'mermaid';
 import DOMPurify from 'dompurify';
@@ -108,13 +108,40 @@ interface MessageContentProps {
   content: string;
   role: 'user' | 'assistant' | 'error';
   fontSize?: number;
+  isStreaming?: boolean; // 新增：标记是否正在流式传输
 }
 
-export function MessageContent({ content, role: _role, fontSize }: MessageContentProps) {
+export const MessageContent = memo(({ content, role: _role, fontSize, isStreaming = false }: MessageContentProps) => {
   const contentRef = useRef<HTMLDivElement>(null);
+
+  // 流式传输时的轻量渲染（仅基本处理）
+  const streamingHtml = useMemo(() => {
+    if (!isStreaming) return null;
+
+    // 仅做基本转义和换行处理
+    const escaped = content
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br>');
+
+    return escaped;
+  }, [content, isStreaming]);
+
+  // 完整渲染（仅在非流式传输时执行）
+  const shouldProcessFullContent = !isStreaming;
 
   useEffect(() => {
     if (!contentRef.current) return;
+
+    // 流式传输时只显示纯文本
+    if (isStreaming && streamingHtml) {
+      contentRef.current.innerHTML = streamingHtml;
+      return;
+    }
+
+    // 非流式传输时执行完整的 Markdown 解析
+    if (!shouldProcessFullContent) return;
 
     // 处理内容
     const processContent = async () => {
@@ -204,7 +231,7 @@ export function MessageContent({ content, role: _role, fontSize }: MessageConten
     };
 
     processContent();
-  }, [content]);
+  }, [content, isStreaming, streamingHtml, shouldProcessFullContent]);
 
   return (
     <div
@@ -213,4 +240,11 @@ export function MessageContent({ content, role: _role, fontSize }: MessageConten
       style={{ fontSize: fontSize ? `${fontSize}px` : undefined }}
     />
   );
-}
+}, (prevProps, nextProps) => {
+  // 自定义比较：仅内容或流式状态变化时重新渲染
+  return (
+    prevProps.content === nextProps.content &&
+    prevProps.isStreaming === nextProps.isStreaming &&
+    prevProps.fontSize === nextProps.fontSize
+  );
+});

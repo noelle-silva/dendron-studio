@@ -1,5 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { memo, useEffect, useRef, useState, useMemo } from 'react';
+import { useDispatch, useSelector, shallowEqual } from 'react-redux';
 import { Handle, Position } from 'reactflow';
 import { Box, Paper, Typography, Avatar, IconButton, Chip, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess, Delete as DeleteIcon } from '@mui/icons-material';
@@ -10,10 +10,11 @@ import { updateNodeSize, updateNodeExpanded, deleteNodeCascade, deleteNodeKeepCh
 import type { RootState } from '@/store/store';
 import { MessageContent } from '@/components/chat/MessageContent';
 import * as imageClient from '@/ui_system/modules/persistence_client/imageClient';
+import { makeSelectNode, makeSelectNodeChildren } from '@/store/recursiveChatSelectors';
 
 interface RecursiveNodeComponentProps {
   data: {
-    node: RecursiveNode;
+    nodeId: string; // 只传 ID（性能优化）
     isSelected: boolean;
     onSelect: () => void;
   };
@@ -21,11 +22,20 @@ interface RecursiveNodeComponentProps {
 
 export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProps) => {
   const dispatch = useDispatch();
-  const { node, isSelected, onSelect } = data;
-  const isUser = node.role === 'user';
+  const { nodeId, isSelected, onSelect } = data;
 
-  // 从 Redux 获取所有节点（用于检测子节点）
-  const allNodes = useSelector((state: RootState) => state.recursiveChat.nodes);
+  // 组件内部订阅自己的节点数据（细粒度订阅）
+  const selectNodeData = useMemo(() => makeSelectNode(), []);
+  const { node } = useSelector(
+    (state: RootState) => selectNodeData(state, nodeId),
+    shallowEqual
+  );
+
+  // 订阅子节点ID列表（检测是否有子节点）
+  const selectChildren = useMemo(() => makeSelectNodeChildren(), []);
+  const childrenIds = useSelector(
+    (state: RootState) => selectChildren(state, nodeId)
+  );
 
   // 测量节点尺寸的 ref
   const nodeRef = useRef<HTMLDivElement>(null);
@@ -49,49 +59,63 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     avatar_url: string | null;
   } | null>(null);
 
+  const isUser = node?.role === 'user';
+
   // 加载 AI 角色信息
   useEffect(() => {
-    if (!isUser && node.ai_role_id) {
-      invoke<any>('get_ai_role', { id: node.ai_role_id })
-        .then(async (role) => {
-          let avatarUrl: string | null = null;
-          if (role.avatar_path) {
-            try {
-              const fullPath = await imageClient.getImagePath(role.avatar_path);
-              avatarUrl = convertFileSrc(fullPath);
-            } catch (err) {
-              console.error('Failed to load avatar:', err);
-            }
+    if (!node || isUser || !node.ai_role_id) return;
+
+    invoke<any>('get_ai_role', { id: node.ai_role_id })
+      .then(async (role) => {
+        let avatarUrl: string | null = null;
+        if (role.avatar_path) {
+          try {
+            const fullPath = await imageClient.getImagePath(role.avatar_path);
+            avatarUrl = convertFileSrc(fullPath);
+          } catch (err) {
+            console.error('Failed to load avatar:', err);
           }
-          setAiRole({
-            name: role.name,
-            avatar_url: avatarUrl,
-          });
-        })
-        .catch(err => {
-          console.error('Failed to load AI role:', err);
+        }
+        setAiRole({
+          name: role.name,
+          avatar_url: avatarUrl,
         });
-    }
-  }, [isUser, node.ai_role_id]);
+      })
+      .catch(err => {
+        console.error('Failed to load AI role:', err);
+      });
+  }, [node, isUser]);
 
   // 检测内容是否需要展开/收起按钮
   useEffect(() => {
+    if (!node) return;
+
     if (contentRef.current) {
       const { scrollHeight } = contentRef.current;
       // 内容高度超过120px时显示按钮
       setNeedsToggle(scrollHeight > 120);
     }
-  }, [node.content]);
+  }, [node, node?.content]);
 
-  // 测量并上报节点尺寸(添加节流,避免频繁更新)
+  // 测量并上报节点尺寸(增强节流机制)
   useEffect(() => {
+    if (!node) return;
+
     let timeoutId: NodeJS.Timeout;
+    let lastReportedSize = { width: 0, height: 0 };
 
     const measureNode = () => {
       if (nodeRef.current) {
         const { offsetWidth, offsetHeight } = nodeRef.current;
 
-        // 节流:延迟100ms上报,如果期间有新的变化则取消之前的上报
+        // 只有尺寸显著变化时才上报（避免微小抖动）
+        const widthDiff = Math.abs(offsetWidth - lastReportedSize.width);
+        const heightDiff = Math.abs(offsetHeight - lastReportedSize.height);
+
+        if (widthDiff < 5 && heightDiff < 5) {
+          return; // 变化小于 5px，忽略
+        }
+
         clearTimeout(timeoutId);
         timeoutId = setTimeout(() => {
           dispatch(updateNodeSize({
@@ -99,7 +123,8 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
             width: offsetWidth,
             height: offsetHeight,
           }));
-        }, 100);
+          lastReportedSize = { width: offsetWidth, height: offsetHeight };
+        }, node.isStreaming ? 500 : 100); // 流式传输时延迟更长
       }
     };
 
@@ -111,6 +136,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
         width: offsetWidth,
         height: offsetHeight,
       }));
+      lastReportedSize = { width: offsetWidth, height: offsetHeight };
     }
 
     // 使用 ResizeObserver 监听尺寸变化
@@ -126,7 +152,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       clearTimeout(timeoutId);
       resizeObserver.disconnect();
     };
-  }, [node.id, node.expanded, dispatch]); // 移除 node.content 依赖,减少触发
+  }, [node, dispatch]);
 
   // 在原生DOM层面处理Ctrl+滚轮事件
   useEffect(() => {
@@ -152,6 +178,9 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       nodeElement.removeEventListener('wheel', handleWheel, { capture: true });
     };
   }, []);
+
+  // 如果节点不存在，在所有 Hooks 执行后返回
+  if (!node) return null;
 
   // 处理展开/收起
   const handleToggleExpanded = async (e: React.MouseEvent) => {
@@ -199,7 +228,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     handleCloseContextMenu();
 
     // 检查是否有子节点
-    const hasChildren = Object.values(allNodes).some(n => n.parent_id === node.id);
+    const hasChildren = childrenIds.length > 0;
 
     if (!hasChildren) {
       // 没有子节点，直接级联删除
@@ -344,6 +373,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
           content={node.content}
           role={node.role === 'user' ? 'user' : 'assistant'}
           fontSize={14}
+          isStreaming={node.isStreaming || false}
         />
       </Box>
 
@@ -433,6 +463,12 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       </DialogActions>
     </Dialog>
     </>
+  );
+}, (prevProps, nextProps) => {
+  // 自定义比较函数：仅 nodeId 和 isSelected 变化时重新渲染
+  return (
+    prevProps.data.nodeId === nextProps.data.nodeId &&
+    prevProps.data.isSelected === nextProps.data.isSelected
   );
 });
 

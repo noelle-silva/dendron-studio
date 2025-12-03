@@ -19,6 +19,8 @@ export interface RecursiveNode {
   measured_height?: number;
   // 视角目标缩放（仅用于前端，不持久化）
   targetZoom?: number;
+  // 流式传输状态（性能优化）
+  isStreaming?: boolean;
 }
 
 export interface RecursiveConversation {
@@ -39,6 +41,10 @@ export interface RecursiveChatState {
   nodes: Record<string, RecursiveNode>;
   selectedNodeId: string | null;
 
+  // 性能优化：细粒度更新追踪
+  nodeVersions: Record<string, number>;
+  layoutVersion: number;
+
   // UI 状态
   leftSidebarCollapsed: boolean;
   rightSidebarCollapsed: boolean;
@@ -53,6 +59,8 @@ const initialState: RecursiveChatState = {
   currentConversationId: null,
   nodes: {},
   selectedNodeId: null,
+  nodeVersions: {},
+  layoutVersion: 0,
   leftSidebarCollapsed: (() => {
     try {
       const saved = localStorage.getItem('recursiveChat.leftSidebarCollapsed');
@@ -92,7 +100,9 @@ const recursiveChatSlice = createSlice({
     setCurrentConversation(state, action: PayloadAction<number | null>) {
       state.currentConversationId = action.payload;
       state.nodes = {};
+      state.nodeVersions = {};
       state.selectedNodeId = null;
+      state.layoutVersion = 0;
     },
 
     updateConversationTitle(state, action: PayloadAction<{ id: number; title: string }>) {
@@ -114,8 +124,10 @@ const recursiveChatSlice = createSlice({
     // 节点管理
     loadNodes(state, action: PayloadAction<RecursiveNode[]>) {
       state.nodes = {};
+      state.nodeVersions = {};
       action.payload.forEach(node => {
         state.nodes[node.id] = node;
+        state.nodeVersions[node.id] = 0;
       });
       // 如果有节点但没有选中，选中第一个根节点
       if (action.payload.length > 0 && !state.selectedNodeId) {
@@ -124,10 +136,13 @@ const recursiveChatSlice = createSlice({
           state.selectedNodeId = rootNode.id;
         }
       }
+      state.layoutVersion++;
     },
 
     addNode(state, action: PayloadAction<RecursiveNode>) {
       state.nodes[action.payload.id] = action.payload;
+      state.nodeVersions[action.payload.id] = 0;
+      state.layoutVersion++;
     },
 
     updateNodeExpanded(state, action: PayloadAction<{ id: string; expanded: boolean }>) {
@@ -151,6 +166,9 @@ const recursiveChatSlice = createSlice({
       const node = state.nodes[action.payload.id];
       if (node) {
         node.content = action.payload.content;
+        // 更新版本号，实现细粒度订阅
+        state.nodeVersions[action.payload.id] = (state.nodeVersions[action.payload.id] || 0) + 1;
+        // 注意：不触发 layoutVersion，流式传输时不立即重新布局
       }
     },
 
@@ -220,6 +238,8 @@ const recursiveChatSlice = createSlice({
       if (node) {
         node.measured_width = action.payload.width;
         node.measured_height = action.payload.height;
+        // 尺寸变化触发布局重算
+        state.layoutVersion++;
       }
     },
 
@@ -261,6 +281,25 @@ const recursiveChatSlice = createSlice({
       state.focusDraftInputTrigger = Date.now();
     },
 
+    // 设置节点流式传输状态
+    setNodeStreaming(state, action: PayloadAction<{ id: string; isStreaming: boolean }>) {
+      const node = state.nodes[action.payload.id];
+      if (node) {
+        node.isStreaming = action.payload.isStreaming;
+        state.nodeVersions[action.payload.id] = (state.nodeVersions[action.payload.id] || 0) + 1;
+      }
+    },
+
+    // 标记流式传输完成（触发布局重算）
+    markNodeStreamingComplete(state, action: PayloadAction<string>) {
+      const node = state.nodes[action.payload];
+      if (node) {
+        node.isStreaming = false;
+        state.nodeVersions[action.payload] = (state.nodeVersions[action.payload] || 0) + 1;
+        state.layoutVersion++;
+      }
+    },
+
     // 重置状态
     resetState() {
       return initialState;
@@ -287,6 +326,8 @@ export const {
   toggleRightSidebar,
   setEdgeStyle,
   focusDraftInput,
+  setNodeStreaming,
+  markNodeStreamingComplete,
   resetState,
 } = recursiveChatSlice.actions;
 
