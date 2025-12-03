@@ -66,18 +66,34 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
   }
 
   // 计算每个节点的子树高度（包含所有子树的真实高度）
+  // 使用缓存避免重复计算，将时间复杂度从 O(n²) 降至 O(n)
+  const subtreeHeightCache = new Map<string, number>();
+
   const calculateSubtreeHeight = (nodeId: string): number => {
+    // 检查缓存
+    if (subtreeHeightCache.has(nodeId)) {
+      return subtreeHeightCache.get(nodeId)!;
+    }
+
     const children = childrenMap.get(nodeId) || [];
     const nodeSize = getNodeSize(nodeId);
 
-    if (children.length === 0) return nodeSize.height;
+    if (children.length === 0) {
+      const height = nodeSize.height;
+      subtreeHeightCache.set(nodeId, height);
+      return height;
+    }
 
     const childrenTotalHeight = children.reduce(
       (sum, child) => sum + calculateSubtreeHeight(child.id),
       0
     );
     const gaps = Math.max(0, children.length - 1) * VERTICAL_GAP;
-    return Math.max(nodeSize.height, childrenTotalHeight + gaps);
+    const height = Math.max(nodeSize.height, childrenTotalHeight + gaps);
+
+    // 保存到缓存
+    subtreeHeightCache.set(nodeId, height);
+    return height;
   };
 
   // 递归布局函数(使用层级对齐的X坐标)

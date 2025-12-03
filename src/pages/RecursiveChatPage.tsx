@@ -148,7 +148,10 @@ export function RecursiveChatPage() {
     const validNodeIds = nodeIds.filter(id => stateNodes[id] !== undefined);
 
     // 重新计算布局
+    const startTime = performance.now();
     const positions = calculateTreeLayout(stateNodes);
+    const endTime = performance.now();
+    console.log(`[布局计算] 节点数: ${Object.keys(stateNodes).length}, 耗时: ${(endTime - startTime).toFixed(2)}ms`);
     positionsRef.current = positions;
 
     // 创建 React Flow 节点（仅包含必要的不可变数据）
@@ -197,7 +200,10 @@ export function RecursiveChatPage() {
   useEffect(() => {
     if (nodes.length === 0) return;
 
+    const startTime = performance.now();
     const positions = calculateTreeLayout(stateNodes);
+    const endTime = performance.now();
+    console.log(`[布局更新] 节点数: ${Object.keys(stateNodes).length}, 耗时: ${(endTime - startTime).toFixed(2)}ms`);
     positionsRef.current = positions;
 
     // 仅更新位置和尺寸，不重建 data
