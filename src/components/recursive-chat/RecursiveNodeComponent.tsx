@@ -82,6 +82,31 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     };
   }, [node.id, node.expanded, dispatch]); // 移除 node.content 依赖,减少触发
 
+  // 在原生DOM层面处理Ctrl+滚轮事件
+  useEffect(() => {
+    const nodeElement = nodeRef.current;
+    if (!nodeElement) return;
+
+    const handleWheel = (e: WheelEvent) => {
+      if (e.ctrlKey && contentRef.current) {
+        // 只有按下Ctrl时才拦截
+        e.stopPropagation(); // 阻止事件冒泡到React Flow
+        e.preventDefault(); // 阻止默认的缩放行为
+
+        // 滚动内容区域
+        contentRef.current.scrollTop += e.deltaY;
+      }
+      // 没有按Ctrl时，不做任何处理，让事件正常传播给React Flow进行缩放
+    };
+
+    // 使用捕获阶段,优先级高于React Flow
+    nodeElement.addEventListener('wheel', handleWheel, { passive: false, capture: true });
+
+    return () => {
+      nodeElement.removeEventListener('wheel', handleWheel, { capture: true });
+    };
+  }, []);
+
   // 处理展开/收起
   const handleToggleExpanded = async (e: React.MouseEvent) => {
     e.stopPropagation(); // 阻止触发节点选中
