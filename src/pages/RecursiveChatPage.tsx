@@ -54,6 +54,7 @@ export function RecursiveChatPage() {
     selectedNodeId,
     leftSidebarCollapsed,
     rightSidebarCollapsed,
+    edgeStyle,
   } = useSelector((state: RootState) => state.recursiveChat);
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
@@ -157,7 +158,7 @@ export function RecursiveChatPage() {
           id: `${node.parent_id}-${node.id}`,
           source: node.parent_id!,
           target: node.id,
-          type: 'smoothstep',
+          type: edgeStyle,
           animated: isInPath,
           style: {
             strokeWidth: 5,
@@ -169,7 +170,7 @@ export function RecursiveChatPage() {
     setNodes(flowNodes);
     setEdges(flowEdges);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stateNodes]);
+  }, [stateNodes, edgeStyle]);
 
   // 仅更新选中状态,不重新创建节点
   useEffect(() => {
@@ -188,6 +189,7 @@ export function RecursiveChatPage() {
         const isInPath = selectedNodeId ? isNodeInPath(edge.target) : false;
         return {
           ...edge,
+          type: edgeStyle,
           animated: isInPath,
           style: {
             strokeWidth: 5,
@@ -197,7 +199,7 @@ export function RecursiveChatPage() {
       })
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedNodeId]);
+  }, [selectedNodeId, edgeStyle]);
 
   // 方向键导航
   useEffect(() => {
@@ -728,7 +730,7 @@ export function RecursiveChatPage() {
           maxZoom={2}
           defaultEdgeOptions={{
             animated: false,
-            type: 'smoothstep',
+            type: edgeStyle,
           }}
           // 禁用拖拽重新布局，因为我们使用自动布局
           panOnDrag={true}

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Box, Typography, Paper, Switch, Slider, TextField, Button, IconButton } from '@mui/material';
+import { Box, Typography, Paper, Switch, Slider, TextField, Button, IconButton, ToggleButton, ToggleButtonGroup } from '@mui/material';
 import { Clear as ClearIcon } from '@mui/icons-material';
 import { useTheme } from '@/ui_system/modules/theme_module';
 import { useLocalStorage } from '@/ui_system/hooks';
@@ -8,6 +8,8 @@ import { invoke } from '@tauri-apps/api/core';
 import type { RootState } from '@/ui_system/modules/store_module';
 import { loadShortcuts, updateShortcut } from '@/store/keyboardShortcutsSlice';
 import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
+import { setEdgeStyle } from '@/store/recursiveChatSlice';
+import type { EdgeStyleType } from '@/store/recursiveChatSlice';
 import { buildKeyCombination } from '@/utils/keyboardUtils';
 
 // 操作名称映射（硬编码支持的快捷键操作）
@@ -40,6 +42,7 @@ export function SettingsPage() {
 
   const dispatch = useDispatch();
   const shortcuts = useSelector((state: RootState) => state.keyboardShortcuts.shortcuts);
+  const edgeStyle = useSelector((state: RootState) => state.recursiveChat.edgeStyle);
   const [editingAction, setEditingAction] = useState<string | null>(null);
   const [capturedKey, setCapturedKey] = useState<string>('');
   const [conflictError, setConflictError] = useState<string>('');
@@ -212,6 +215,34 @@ export function SettingsPage() {
               ]}
               sx={{ maxWidth: 400 }}
             />
+          </Box>
+        </Box>
+
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            递归聊天设置
+          </Typography>
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="body1" gutterBottom>
+              节点连线样式
+            </Typography>
+            <ToggleButtonGroup
+              value={edgeStyle}
+              exclusive
+              onChange={(_e, value: EdgeStyleType) => {
+                if (value !== null) {
+                  dispatch(setEdgeStyle(value));
+                }
+              }}
+              sx={{ mt: 1 }}
+            >
+              <ToggleButton value="smoothstep">
+                平滑阶梯
+              </ToggleButton>
+              <ToggleButton value="default">
+                贝塞尔曲线
+              </ToggleButton>
+            </ToggleButtonGroup>
           </Box>
         </Box>
 

@@ -28,6 +28,8 @@ export interface RecursiveConversation {
   updated_at: number;
 }
 
+export type EdgeStyleType = 'smoothstep' | 'default';
+
 export interface RecursiveChatState {
   // 会话列表
   conversations: RecursiveConversation[];
@@ -40,6 +42,7 @@ export interface RecursiveChatState {
   // UI 状态
   leftSidebarCollapsed: boolean;
   rightSidebarCollapsed: boolean;
+  edgeStyle: EdgeStyleType;
 
   // 草稿节点聚焦触发器
   focusDraftInputTrigger: number;
@@ -64,6 +67,14 @@ const initialState: RecursiveChatState = {
       return saved ? JSON.parse(saved) : false;
     } catch {
       return false;
+    }
+  })(),
+  edgeStyle: (() => {
+    try {
+      const saved = localStorage.getItem('recursiveChat.edgeStyle');
+      return (saved as EdgeStyleType) || 'smoothstep';
+    } catch {
+      return 'smoothstep';
     }
   })(),
   focusDraftInputTrigger: 0,
@@ -183,6 +194,15 @@ const recursiveChatSlice = createSlice({
       }
     },
 
+    setEdgeStyle(state, action: PayloadAction<EdgeStyleType>) {
+      state.edgeStyle = action.payload;
+      try {
+        localStorage.setItem('recursiveChat.edgeStyle', action.payload);
+      } catch (error) {
+        console.error('Failed to save edgeStyle to localStorage:', error);
+      }
+    },
+
     // 触发草稿节点输入框聚焦
     focusDraftInput(state) {
       state.focusDraftInputTrigger = Date.now();
@@ -210,6 +230,7 @@ export const {
   setSelectedNode,
   toggleLeftSidebar,
   toggleRightSidebar,
+  setEdgeStyle,
   focusDraftInput,
   resetState,
 } = recursiveChatSlice.actions;
