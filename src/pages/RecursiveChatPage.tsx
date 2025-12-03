@@ -317,6 +317,7 @@ export function RecursiveChatPage() {
       content: '',
       expanded: true,
       created_at: Date.now() / 1000,
+      targetZoom: 1.5, // 创建新对话时自动缩放到 1.5 倍
     };
 
     dispatch(addNode(draftNode));

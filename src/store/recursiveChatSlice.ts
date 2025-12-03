@@ -17,6 +17,8 @@ export interface RecursiveNode {
   // 节点实际尺寸（用于智能布局）
   measured_width?: number;
   measured_height?: number;
+  // 视角目标缩放（仅用于前端，不持久化）
+  targetZoom?: number;
 }
 
 export interface RecursiveConversation {

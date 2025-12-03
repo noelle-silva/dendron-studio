@@ -25,71 +25,80 @@ export function ViewportTracker({ selectedNodeId }: ViewportTrackerProps) {
       animationFrameRef.current = null;
     }
 
-    const node = getNode(selectedNodeId);
-    if (!node) return;
+    // 延迟执行以确保节点已被 ReactFlow 渲染
+    const timeoutId = setTimeout(() => {
+      const node = getNode(selectedNodeId);
+      if (!node) return;
 
-    // 获取当前视口信息
-    const viewport = getViewport();
-    const { zoom } = viewport;
+      // 获取当前视口信息
+      const viewport = getViewport();
+      const currentZoom = viewport.zoom;
 
-    // 计算节点中心的世界坐标
-    const nodeWidth = node.style?.width ? Number(node.style.width) : node.width || 400;
-    const nodeHeight = node.style?.height ? Number(node.style.height) : node.height || 120;
-    const targetWorldX = node.position.x + nodeWidth / 2;
-    const targetWorldY = node.position.y + nodeHeight / 2;
+      // 从节点数据中读取目标缩放，如果没有则使用当前缩放
+      const targetZoom = (node.data?.node?.targetZoom as number | undefined) ?? currentZoom;
 
-    // 获取当前视口中心的世界坐标
-    const flowElement = document.querySelector('.react-flow__viewport')?.parentElement;
-    if (!flowElement) return;
-    const viewportWidth = flowElement.clientWidth;
-    const viewportHeight = flowElement.clientHeight;
+      // 计算节点中心的世界坐标
+      const nodeWidth = node.style?.width ? Number(node.style.width) : node.width || 400;
+      const nodeHeight = node.style?.height ? Number(node.style.height) : node.height || 120;
+      const targetWorldX = node.position.x + nodeWidth / 2;
+      const targetWorldY = node.position.y + nodeHeight / 2;
 
-    const currentWorldX = (viewportWidth / 2 - viewport.x) / zoom;
-    const currentWorldY = (viewportHeight / 2 - viewport.y) / zoom;
+      // 获取当前视口中心的世界坐标
+      const flowElement = document.querySelector('.react-flow__viewport')?.parentElement;
+      if (!flowElement) return;
+      const viewportWidth = flowElement.clientWidth;
+      const viewportHeight = flowElement.clientHeight;
 
-    // 计算移动距离
-    const distance = Math.sqrt(
-      Math.pow(targetWorldX - currentWorldX, 2) +
-      Math.pow(targetWorldY - currentWorldY, 2)
-    );
+      const currentWorldX = (viewportWidth / 2 - viewport.x) / currentZoom;
+      const currentWorldY = (viewportHeight / 2 - viewport.y) / currentZoom;
 
-    // 根据距离动态调整动画时长 (最短200ms,最长800ms)
-    const duration = Math.min(800, Math.max(200, distance * 0.5));
+      // 计算移动距离
+      const distance = Math.sqrt(
+        Math.pow(targetWorldX - currentWorldX, 2) +
+        Math.pow(targetWorldY - currentWorldY, 2)
+      );
 
-    // 使用平滑动画移动镜头
-    const startTime = performance.now();
-    const startWorldX = currentWorldX;
-    const startWorldY = currentWorldY;
+      // 根据距离动态调整动画时长 (最短200ms,最长800ms)
+      const duration = Math.min(800, Math.max(200, distance * 0.5));
 
-    // easeOutCubic 缓动函数
-    const easeOutCubic = (t: number): number => {
-      return 1 - Math.pow(1 - t, 3);
-    };
+      // 使用平滑动画移动镜头
+      const startTime = performance.now();
+      const startWorldX = currentWorldX;
+      const startWorldY = currentWorldY;
+      const startZoom = currentZoom;
 
-    const animate = (currentTime: number) => {
-      const elapsed = currentTime - startTime;
-      const progress = Math.min(elapsed / duration, 1);
-      const easedProgress = easeOutCubic(progress);
+      // easeOutCubic 缓动函数
+      const easeOutCubic = (t: number): number => {
+        return 1 - Math.pow(1 - t, 3);
+      };
 
-      const currentX = startWorldX + (targetWorldX - startWorldX) * easedProgress;
-      const currentY = startWorldY + (targetWorldY - startWorldY) * easedProgress;
+      const animate = (currentTime: number) => {
+        const elapsed = currentTime - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easedProgress = easeOutCubic(progress);
 
-      setCenter(currentX, currentY, {
-        zoom: viewport.zoom,
-        duration: 0  // 手动控制动画,不使用内置duration
-      });
+        const currentX = startWorldX + (targetWorldX - startWorldX) * easedProgress;
+        const currentY = startWorldY + (targetWorldY - startWorldY) * easedProgress;
+        const currentAnimZoom = startZoom + (targetZoom - startZoom) * easedProgress;
 
-      if (progress < 1) {
-        animationFrameRef.current = requestAnimationFrame(animate);
-      } else {
-        animationFrameRef.current = null;
-      }
-    };
+        setCenter(currentX, currentY, {
+          zoom: currentAnimZoom,
+          duration: 0  // 手动控制动画,不使用内置duration
+        });
 
-    animationFrameRef.current = requestAnimationFrame(animate);
+        if (progress < 1) {
+          animationFrameRef.current = requestAnimationFrame(animate);
+        } else {
+          animationFrameRef.current = null;
+        }
+      };
+
+      animationFrameRef.current = requestAnimationFrame(animate);
+    }, 50);
 
     // 清理函数
     return () => {
+      clearTimeout(timeoutId);
       if (animationFrameRef.current !== null) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
