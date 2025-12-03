@@ -156,6 +156,9 @@ pub fn create_node(
     let mut nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
         .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
 
+    // AI节点默认展开,其他节点默认收起
+    let default_expanded = role == "ai";
+
     // 添加新节点
     nodes.push(RecursiveNode {
         id,
@@ -163,7 +166,7 @@ pub fn create_node(
         parent_id,
         role,
         content,
-        expanded: false, // 默认收起
+        expanded: default_expanded,
         created_at: now,
         ai_role_id,
         model,
