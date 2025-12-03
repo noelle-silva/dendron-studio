@@ -59,6 +59,9 @@ export function RecursiveChatPage() {
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
 
+  // ReactFlow 实例引用，用于视角控制
+  const reactFlowInstanceRef = useRef<any>(null);
+
   // 右键菜单和删除对话框状态
   const [contextMenu, setContextMenu] = useState<{ mouseX: number; mouseY: number; conversationId: number } | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -205,9 +208,6 @@ export function RecursiveChatPage() {
         return;
       }
 
-      // 如果没有选中节点，不处理
-      if (!selectedNodeId) return;
-
       let direction: 'up' | 'down' | 'left' | 'right' | null = null;
 
       switch (event.key) {
@@ -230,6 +230,35 @@ export function RecursiveChatPage() {
       if (direction) {
         event.preventDefault(); // 阻止默认的滚动行为
 
+        // 按下 Shift 时，移动视角（硬编码）
+        if (event.shiftKey) {
+          if (!reactFlowInstanceRef.current) return;
+          const { getViewport, setViewport } = reactFlowInstanceRef.current;
+          const viewport = getViewport();
+          const panStep = 100; // 每次移动的像素距离
+
+          const newViewport = { ...viewport };
+          switch (direction) {
+            case 'up':
+              newViewport.y += panStep;
+              break;
+            case 'down':
+              newViewport.y -= panStep;
+              break;
+            case 'left':
+              newViewport.x += panStep;
+              break;
+            case 'right':
+              newViewport.x -= panStep;
+              break;
+          }
+          setViewport(newViewport, { duration: 200 });
+          return;
+        }
+
+        // 如果没有选中节点，不处理
+        if (!selectedNodeId) return;
+
         // 按下 Ctrl 时，滚动选中节点内容
         if (event.ctrlKey && (direction === 'up' || direction === 'down')) {
           const selectedNodeContent = document.querySelector(
@@ -243,7 +272,7 @@ export function RecursiveChatPage() {
           return;
         }
 
-        // 没有按 Ctrl 时，导航到其他节点
+        // 没有按修饰键时，导航到其他节点
         const nextNodeId = findNextNodeInDirection(
           selectedNodeId,
           direction,
@@ -493,6 +522,20 @@ export function RecursiveChatPage() {
 
       dispatch(focusDraftInput());
     },
+
+    // 视角放大
+    viewport_zoom_in: () => {
+      if (!reactFlowInstanceRef.current) return;
+      const { zoomIn } = reactFlowInstanceRef.current;
+      if (zoomIn) zoomIn();
+    },
+
+    // 视角缩小
+    viewport_zoom_out: () => {
+      if (!reactFlowInstanceRef.current) return;
+      const { zoomOut } = reactFlowInstanceRef.current;
+      if (zoomOut) zoomOut();
+    },
   }), [selectedNodeId, stateNodes, dispatch, batchUpdateExpandedState]);
 
   // 注册快捷键
@@ -558,6 +601,11 @@ export function RecursiveChatPage() {
     (params: Connection) => setEdges((eds) => addEdge(params, eds)),
     [setEdges]
   );
+
+  // 保存 ReactFlow 实例
+  const onInit = useCallback((instance: any) => {
+    reactFlowInstanceRef.current = instance;
+  }, []);
 
   return (
     <Box sx={{
@@ -670,6 +718,7 @@ export function RecursiveChatPage() {
           onNodesChange={onNodesChange}
           onEdgesChange={onEdgesChange}
           onConnect={onConnect}
+          onInit={onInit}
           nodeTypes={nodeTypes}
           fitView
           nodesDraggable={false}

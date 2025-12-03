@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 11;
+const CURRENT_VERSION: i64 = 12;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -65,6 +65,7 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         9 => apply_migration_v9(conn)?,
         10 => apply_migration_v10(conn)?,
         11 => apply_migration_v11(conn)?,
+        12 => apply_migration_v12(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -609,6 +610,27 @@ fn apply_migration_v11(conn: &rusqlite::Connection) -> Result<(), PersistenceErr
             rusqlite::params![updated_nodes_data, conv_id],
         )?;
     }
+
+    Ok(())
+}
+
+// 版本 12 迁移：添加视角缩放快捷键操作
+fn apply_migration_v12(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    let now = chrono::Utc::now().timestamp();
+
+    // 添加视角放大快捷键
+    conn.execute(
+        "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
+         VALUES ('viewport_zoom_in', NULL, ?1, ?2)",
+        rusqlite::params![now, now],
+    )?;
+
+    // 添加视角缩小快捷键
+    conn.execute(
+        "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
+         VALUES ('viewport_zoom_out', NULL, ?1, ?2)",
+        rusqlite::params![now, now],
+    )?;
 
     Ok(())
 }
