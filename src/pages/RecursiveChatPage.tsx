@@ -546,83 +546,109 @@ export function RecursiveChatPage() {
 
   return (
     <Box sx={{
-      display: 'flex',
+      position: 'relative',
       height: '100%',
       width: '100%',
       overflow: 'hidden',
     }}>
-      {/* 左侧会话列表 */}
-      {!leftSidebarCollapsed && (
-        <Paper
-          sx={{
-            width: 280,
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            borderRadius: 0,
-            borderRight: 1,
-            borderColor: 'divider',
-            overflow: 'hidden',
-          }}
-        >
-          <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-            {conversations.map((conv) => {
-              // 计算该会话的节点数量
-              const nodeCount = conv.id === currentConversationId
-                ? Object.keys(stateNodes).length
-                : 0; // 对非当前会话,暂不计算(避免性能问题)
+      {/* 左侧会话列表 - 覆盖式侧边栏 */}
+      <Paper
+        sx={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          width: 280,
+          height: '100%',
+          display: 'flex',
+          flexDirection: 'column',
+          borderRadius: 0,
+          borderRight: 1,
+          borderColor: 'divider',
+          overflow: 'hidden',
+          zIndex: 1000,
+          transform: leftSidebarCollapsed ? 'translateX(-100%)' : 'translateX(0)',
+          transition: 'transform 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
+          boxShadow: leftSidebarCollapsed ? 'none' : '2px 0 8px rgba(0, 0, 0, 0.15)',
+        }}
+      >
+        <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
+          {conversations.map((conv) => {
+            // 计算该会话的节点数量
+            const nodeCount = conv.id === currentConversationId
+              ? Object.keys(stateNodes).length
+              : 0; // 对非当前会话,暂不计算(避免性能问题)
 
-              // 格式化更新时间
-              const updatedDate = new Date(conv.updated_at * 1000).toLocaleString('zh-CN', {
-                year: 'numeric',
-                month: '2-digit',
-                day: '2-digit',
-                hour: '2-digit',
-                minute: '2-digit',
-              });
+            // 格式化更新时间
+            const updatedDate = new Date(conv.updated_at * 1000).toLocaleString('zh-CN', {
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
 
-              return (
-                <Box
-                  key={conv.id}
-                  sx={{
-                    p: 2,
-                    cursor: 'pointer',
-                    bgcolor: conv.id === currentConversationId ? 'action.selected' : 'transparent',
-                    '&:hover': { bgcolor: 'action.hover' },
-                  }}
-                  onClick={() => dispatch(setCurrentConversation(conv.id))}
-                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
-                >
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-                    <Box sx={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {conv.title}
+            return (
+              <Box
+                key={conv.id}
+                sx={{
+                  p: 2,
+                  cursor: 'pointer',
+                  bgcolor: conv.id === currentConversationId ? 'action.selected' : 'transparent',
+                  '&:hover': { bgcolor: 'action.hover' },
+                }}
+                onClick={() => dispatch(setCurrentConversation(conv.id))}
+                onContextMenu={(e) => handleContextMenu(e, conv.id)}
+              >
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                  <Box sx={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {conv.title}
+                  </Box>
+                  {conv.id === currentConversationId && (
+                    <Box sx={{
+                      ml: 1,
+                      fontSize: '0.75rem',
+                      color: 'text.secondary',
+                      flexShrink: 0,
+                    }}>
+                      {nodeCount}
                     </Box>
-                    {conv.id === currentConversationId && (
-                      <Box sx={{
-                        ml: 1,
-                        fontSize: '0.75rem',
-                        color: 'text.secondary',
-                        flexShrink: 0,
-                      }}>
-                        {nodeCount}
-                      </Box>
-                    )}
-                  </Box>
-                  <Box sx={{
-                    fontSize: '0.7rem',
-                    color: 'text.disabled',
-                  }}>
-                    {updatedDate}
-                  </Box>
+                  )}
                 </Box>
-              );
-            })}
-          </Box>
-        </Paper>
+                <Box sx={{
+                  fontSize: '0.7rem',
+                  color: 'text.disabled',
+                }}>
+                  {updatedDate}
+                </Box>
+              </Box>
+            );
+          })}
+        </Box>
+      </Paper>
+
+      {/* 遮罩层 - 点击关闭侧边栏 */}
+      {!leftSidebarCollapsed && (
+        <Box
+          sx={{
+            position: 'absolute',
+            left: 0,
+            top: 0,
+            width: '100%',
+            height: '100%',
+            bgcolor: 'rgba(0, 0, 0, 0.3)',
+            zIndex: 999,
+            animation: 'fadeIn 0.3s ease-in-out',
+            '@keyframes fadeIn': {
+              from: { opacity: 0 },
+              to: { opacity: 1 },
+            },
+          }}
+          onClick={() => dispatch(toggleLeftSidebar())}
+        />
       )}
 
-      {/* 中间 React Flow 区域 */}
-      <Box sx={{ flex: 1, position: 'relative', height: '100%', overflow: 'hidden' }}>
+      {/* 主内容区域 - React Flow */}
+      <Box sx={{ position: 'relative', height: '100%', width: '100%', overflow: 'hidden' }}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
