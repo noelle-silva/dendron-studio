@@ -566,21 +566,57 @@ export function RecursiveChatPage() {
           }}
         >
           <Box sx={{ flex: 1, overflowY: 'auto', overflowX: 'hidden' }}>
-            {conversations.map((conv) => (
-              <Box
-                key={conv.id}
-                sx={{
-                  p: 2,
-                  cursor: 'pointer',
-                  bgcolor: conv.id === currentConversationId ? 'action.selected' : 'transparent',
-                  '&:hover': { bgcolor: 'action.hover' },
-                }}
-                onClick={() => dispatch(setCurrentConversation(conv.id))}
-                onContextMenu={(e) => handleContextMenu(e, conv.id)}
-              >
-                {conv.title}
-              </Box>
-            ))}
+            {conversations.map((conv) => {
+              // 计算该会话的节点数量
+              const nodeCount = conv.id === currentConversationId
+                ? Object.keys(stateNodes).length
+                : 0; // 对非当前会话,暂不计算(避免性能问题)
+
+              // 格式化更新时间
+              const updatedDate = new Date(conv.updated_at * 1000).toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+              });
+
+              return (
+                <Box
+                  key={conv.id}
+                  sx={{
+                    p: 2,
+                    cursor: 'pointer',
+                    bgcolor: conv.id === currentConversationId ? 'action.selected' : 'transparent',
+                    '&:hover': { bgcolor: 'action.hover' },
+                  }}
+                  onClick={() => dispatch(setCurrentConversation(conv.id))}
+                  onContextMenu={(e) => handleContextMenu(e, conv.id)}
+                >
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                    <Box sx={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {conv.title}
+                    </Box>
+                    {conv.id === currentConversationId && (
+                      <Box sx={{
+                        ml: 1,
+                        fontSize: '0.75rem',
+                        color: 'text.secondary',
+                        flexShrink: 0,
+                      }}>
+                        {nodeCount}
+                      </Box>
+                    )}
+                  </Box>
+                  <Box sx={{
+                    fontSize: '0.7rem',
+                    color: 'text.disabled',
+                  }}>
+                    {updatedDate}
+                  </Box>
+                </Box>
+              );
+            })}
           </Box>
         </Paper>
       )}
