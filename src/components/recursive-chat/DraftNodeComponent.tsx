@@ -95,6 +95,14 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
     const userContent = content.trim();
 
     try {
+      // 获取选中角色的完整信息
+      const selectedRole = availableRoles.find(role => role.id === selectedRoleId);
+      if (!selectedRole) {
+        console.error('Selected role not found');
+        setIsSending(false);
+        return;
+      }
+
       let conversationId = currentConversationId;
 
       // 如果没有会话ID，先创建会话
@@ -117,6 +125,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         parentId: node.parent_id, // 使用草稿节点的父节点
         role: 'user',
         content: userContent,
+        aiRoleId: null,
+        model: null,
+        tempModel: null,
       });
 
       // 创建AI节点（内容初始为"思考中..."）
@@ -127,6 +138,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         parentId: userNodeId, // AI节点的父节点是用户节点
         role: 'ai',
         content: '思考中...',
+        aiRoleId: selectedRole.id,
+        model: selectedRole.model,
+        tempModel: null,
       });
 
       // 重新加载节点，显示用户节点和AI占位节点

@@ -133,6 +133,9 @@ pub fn create_node(
     parent_id: Option<String>,
     role: String,
     content: String,
+    ai_role_id: Option<i64>,
+    model: Option<String>,
+    temp_model: Option<String>,
 ) -> Result<(), PersistenceError> {
     let pool = db_connection::get_pool()?;
     let conn = pool.get_connection();
@@ -162,6 +165,9 @@ pub fn create_node(
         content,
         expanded: false, // 默认收起
         created_at: now,
+        ai_role_id,
+        model,
+        temp_model,
     });
 
     // 序列化回 JSON

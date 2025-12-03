@@ -10,6 +10,10 @@ export interface RecursiveNode {
   content: string;
   expanded: boolean;
   created_at: number;
+  // AI 角色和模型信息（仅 AI 节点）
+  ai_role_id?: number | null;
+  model?: string | null;
+  temp_model?: string | null;
   // 节点实际尺寸（用于智能布局）
   measured_width?: number;
   measured_height?: number;

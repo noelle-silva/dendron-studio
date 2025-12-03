@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 10;
+const CURRENT_VERSION: i64 = 11;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -64,6 +64,7 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         8 => apply_migration_v8(conn)?,
         9 => apply_migration_v9(conn)?,
         10 => apply_migration_v10(conn)?,
+        11 => apply_migration_v11(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -559,6 +560,55 @@ fn apply_migration_v10(conn: &rusqlite::Connection) -> Result<(), PersistenceErr
          VALUES ('focus_draft_input', NULL, ?1, ?2)",
         rusqlite::params![now, now],
     )?;
+
+    Ok(())
+}
+
+// 版本 11 迁移：为递归聊天节点添加 AI 角色和模型字段
+fn apply_migration_v11(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 获取所有递归会话
+    let mut stmt = conn.prepare("SELECT id, title, nodes_data, created_at, updated_at FROM recursive_conversations")?;
+    let conversations: Vec<(i64, String, String, i64, i64)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
+
+    // 对每个会话，更新节点数据添加新字段
+    for (conv_id, title, nodes_data, created_at, updated_at) in conversations {
+        // 解析 JSON 节点数据
+        let mut nodes: Vec<serde_json::Value> = serde_json::from_str(&nodes_data)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to parse nodes_data: {}", e)))?;
+
+        // 为每个节点添加新字段（如果不存在）
+        for node in nodes.iter_mut() {
+            if let Some(obj) = node.as_object_mut() {
+                // 添加 ai_role_id 字段
+                if !obj.contains_key("ai_role_id") {
+                    obj.insert("ai_role_id".to_string(), serde_json::Value::Null);
+                }
+                // 添加 model 字段
+                if !obj.contains_key("model") {
+                    obj.insert("model".to_string(), serde_json::Value::Null);
+                }
+                // 添加 temp_model 字段
+                if !obj.contains_key("temp_model") {
+                    obj.insert("temp_model".to_string(), serde_json::Value::Null);
+                }
+            }
+        }
+
+        // 序列化回 JSON
+        let updated_nodes_data = serde_json::to_string(&nodes)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+        // 更新数据库
+        conn.execute(
+            "UPDATE recursive_conversations SET nodes_data = ?1 WHERE id = ?2",
+            rusqlite::params![updated_nodes_data, conv_id],
+        )?;
+    }
 
     Ok(())
 }

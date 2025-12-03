@@ -179,6 +179,12 @@ pub struct RecursiveNode {
     pub content: String,
     pub expanded: bool,
     pub created_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ai_role_id: Option<i64>,  // AI 角色 ID（仅 AI 节点）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,  // 使用的模型名称（仅 AI 节点）
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub temp_model: Option<String>,  // 临时覆盖的模型（仅 AI 节点）
 }
 
 // ============= 快捷键配置数据模型 =============

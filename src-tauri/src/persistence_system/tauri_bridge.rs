@@ -423,8 +423,11 @@ pub fn create_recursive_node(
     parent_id: Option<String>,
     role: String,
     content: String,
+    ai_role_id: Option<i64>,
+    model: Option<String>,
+    temp_model: Option<String>,
 ) -> Result<(), String> {
-    recursive_chat_manager::create_node(id, conversation_id, parent_id, role, content)
+    recursive_chat_manager::create_node(id, conversation_id, parent_id, role, content, ai_role_id, model, temp_model)
         .map_err(|e| e.to_string())
 }
 
