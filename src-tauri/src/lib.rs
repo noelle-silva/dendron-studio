@@ -75,6 +75,7 @@ pub fn run() {
             // AI 角色管理
             persistence_system::tauri_bridge::create_ai_role,
             persistence_system::tauri_bridge::get_ai_roles,
+            persistence_system::tauri_bridge::get_ai_role,
             persistence_system::tauri_bridge::update_ai_role,
             persistence_system::tauri_bridge::delete_ai_role,
             // AI 聊天管理

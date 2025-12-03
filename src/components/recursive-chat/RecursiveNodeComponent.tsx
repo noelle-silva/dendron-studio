@@ -1,12 +1,14 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { Handle, Position } from 'reactflow';
-import { Box, Paper, Typography, Avatar, IconButton } from '@mui/material';
+import { Box, Paper, Typography, Avatar, IconButton, Chip } from '@mui/material';
 import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess } from '@mui/icons-material';
 import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc } from '@tauri-apps/api/core';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
 import { updateNodeSize, updateNodeExpanded } from '@/store/recursiveChatSlice';
 import { MessageContent } from '@/components/chat/MessageContent';
+import * as imageClient from '@/ui_system/modules/persistence_client/imageClient';
 
 interface RecursiveNodeComponentProps {
   data: {
@@ -27,6 +29,37 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
 
   // 是否需要显示展开/收起按钮
   const [needsToggle, setNeedsToggle] = useState(false);
+
+  // AI 角色信息
+  const [aiRole, setAiRole] = useState<{
+    name: string;
+    avatar_url: string | null;
+  } | null>(null);
+
+  // 加载 AI 角色信息
+  useEffect(() => {
+    if (!isUser && node.ai_role_id) {
+      invoke<any>('get_ai_role', { id: node.ai_role_id })
+        .then(async (role) => {
+          let avatarUrl: string | null = null;
+          if (role.avatar_path) {
+            try {
+              const fullPath = await imageClient.getImagePath(role.avatar_path);
+              avatarUrl = convertFileSrc(fullPath);
+            } catch (err) {
+              console.error('Failed to load avatar:', err);
+            }
+          }
+          setAiRole({
+            name: role.name,
+            avatar_url: avatarUrl,
+          });
+        })
+        .catch(err => {
+          console.error('Failed to load AI role:', err);
+        });
+    }
+  }, [isUser, node.ai_role_id]);
 
   // 检测内容是否需要展开/收起按钮
   useEffect(() => {
@@ -153,19 +186,47 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       <Handle type="target" position={Position.Left} />
 
       {/* 头部：角色标识 */}
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+        {/* 头像 */}
         <Avatar
+          src={!isUser && aiRole?.avatar_url ? aiRole.avatar_url : undefined}
           sx={{
-            width: 24,
-            height: 24,
+            width: 40,
+            height: 40,
             bgcolor: isUser ? 'grey.500' : 'primary.main',
           }}
         >
-          {isUser ? <PersonIcon sx={{ fontSize: 16 }} /> : <BotIcon sx={{ fontSize: 16 }} />}
+          {isUser ? <PersonIcon sx={{ fontSize: 24 }} /> : <BotIcon sx={{ fontSize: 24 }} />}
         </Avatar>
-        <Typography variant="caption" fontWeight="bold" color="text.secondary">
-          {isUser ? 'USER' : 'AI'}
-        </Typography>
+
+        {/* 角色信息 */}
+        <Box sx={{ flex: 1, minWidth: 0 }}>
+          {/* 角色名称 */}
+          <Typography variant="body2" fontWeight="bold" color="text.primary" noWrap>
+            {isUser ? 'USER' : (aiRole?.name || 'AI')}
+          </Typography>
+
+          {/* 模型信息（仅 AI 节点） */}
+          {!isUser && (node.temp_model || node.model) && (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.3 }}>
+              <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 200 }}>
+                {node.temp_model || node.model}
+              </Typography>
+              {node.temp_model && (
+                <Chip
+                  label="临时"
+                  size="small"
+                  color="warning"
+                  sx={{
+                    height: 16,
+                    fontSize: '0.65rem',
+                    '& .MuiChip-label': { px: 0.75, py: 0 }
+                  }}
+                />
+              )}
+            </Box>
+          )}
+        </Box>
       </Box>
 
       {/* 内容区域 */}

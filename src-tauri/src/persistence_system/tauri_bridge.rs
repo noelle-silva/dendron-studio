@@ -206,6 +206,17 @@ pub fn get_ai_roles(active_only: bool) -> Result<Vec<Value>, String> {
 }
 
 #[command]
+pub fn get_ai_role(id: i64) -> Result<Value, String> {
+    let sql = "SELECT * FROM ai_roles WHERE id = ?1".to_string();
+
+    let results = query_executor::execute_query(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())?;
+
+    results.into_iter().next()
+        .ok_or_else(|| "AI role not found".to_string())
+}
+
+#[command]
 pub fn update_ai_role(
     id: i64,
     name: Option<String>,
