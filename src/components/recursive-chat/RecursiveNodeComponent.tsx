@@ -167,7 +167,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     <Paper
       ref={nodeRef}
       sx={{
-        width: isUser ? 400 : 600,  // AI节点更宽(600px),用户节点400px
+        width: 600,  // 用户节点和AI节点统一宽度600px
         minHeight: 120,
         p: 2,
         cursor: 'pointer',

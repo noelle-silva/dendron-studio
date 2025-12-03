@@ -14,7 +14,7 @@ export function calculateTreeLayout(nodes: Record<string, RecursiveNode>): Map<s
   // 获取节点实际尺寸（宽度固定,高度使用测量值）
   const getNodeSize = (nodeId: string): { width: number; height: number } => {
     const node = nodes[nodeId];
-    const width = node?.role === 'user' ? 400 : 600;  // user=400px, AI=600px
+    const width = 600;  // 统一宽度600px
     return {
       width,
       height: node?.measured_height || DEFAULT_NODE_HEIGHT,
