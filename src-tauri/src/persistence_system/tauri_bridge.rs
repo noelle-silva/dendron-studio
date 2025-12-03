@@ -476,10 +476,17 @@ pub fn update_recursive_node_expanded(
         .map_err(|e| e.to_string())
 }
 
-/// 删除节点
+/// 删除节点（级联删除所有子节点）
 #[command]
 pub fn delete_recursive_node(node_id: String) -> Result<(), String> {
     recursive_chat_manager::delete_node(node_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除节点但保留其子节点
+#[command]
+pub fn delete_recursive_node_keep_children(node_id: String) -> Result<(), String> {
+    recursive_chat_manager::delete_node_keep_children(node_id)
         .map_err(|e| e.to_string())
 }
 

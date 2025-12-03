@@ -161,6 +161,59 @@ const recursiveChatSlice = createSlice({
       }
     },
 
+    // 级联删除节点（删除节点及其所有子节点）
+    deleteNodeCascade(state, action: PayloadAction<string>) {
+      const nodeId = action.payload;
+
+      // 递归收集要删除的节点ID
+      const toDelete = [nodeId];
+      let i = 0;
+      while (i < toDelete.length) {
+        const parentId = toDelete[i];
+        Object.values(state.nodes).forEach(node => {
+          if (node.parent_id === parentId) {
+            toDelete.push(node.id);
+          }
+        });
+        i++;
+      }
+
+      // 删除所有节点
+      toDelete.forEach(id => {
+        delete state.nodes[id];
+      });
+
+      // 如果删除了选中节点，清除选中状态
+      if (toDelete.includes(state.selectedNodeId || '')) {
+        state.selectedNodeId = null;
+      }
+    },
+
+    // 保留子节点删除（仅删除节点，子节点连接到父节点）
+    deleteNodeKeepChildren(state, action: PayloadAction<string>) {
+      const nodeId = action.payload;
+      const targetNode = state.nodes[nodeId];
+
+      if (!targetNode) return;
+
+      const targetParentId = targetNode.parent_id;
+
+      // 更新所有直接子节点的 parent_id
+      Object.values(state.nodes).forEach(node => {
+        if (node.parent_id === nodeId) {
+          node.parent_id = targetParentId;
+        }
+      });
+
+      // 删除目标节点
+      delete state.nodes[nodeId];
+
+      // 如果删除了选中节点，清除选中状态
+      if (state.selectedNodeId === nodeId) {
+        state.selectedNodeId = null;
+      }
+    },
+
     // 更新节点尺寸
     updateNodeSize(state, action: PayloadAction<{ id: string; width: number; height: number }>) {
       const node = state.nodes[action.payload.id];
@@ -226,6 +279,8 @@ export const {
   batchUpdateNodeExpanded,
   updateNodeContent,
   deleteNode,
+  deleteNodeCascade,
+  deleteNodeKeepChildren,
   updateNodeSize,
   setSelectedNode,
   toggleLeftSidebar,

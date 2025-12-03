@@ -402,6 +402,62 @@ pub fn delete_node(node_id: String) -> Result<(), PersistenceError> {
     Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
 }
 
+/// 删除节点但保留其子节点（子节点连接到被删除节点的父节点）
+pub fn delete_node_keep_children(node_id: String) -> Result<(), PersistenceError> {
+    let pool = db_connection::get_pool()?;
+    let conn = pool.get_connection();
+    let conn_guard = conn
+        .lock()
+        .map_err(|e| PersistenceError::DatabaseError(format!("Failed to lock connection: {}", e)))?;
+
+    let now = chrono::Utc::now().timestamp();
+
+    // 查询所有会话，找到包含该节点的会话
+    let mut stmt = conn_guard.prepare(
+        "SELECT id, nodes_data FROM recursive_conversations"
+    )?;
+
+    let conversations: Vec<(i64, String)> = stmt
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    drop(stmt);
+
+    for (conv_id, nodes_json) in conversations {
+        let mut nodes: Vec<RecursiveNode> = serde_json::from_str(&nodes_json)
+            .map_err(|e| PersistenceError::DatabaseError(format!("Failed to deserialize nodes: {}", e)))?;
+
+        // 查找要删除的节点
+        if let Some(target_node) = nodes.iter().find(|n| n.id == node_id) {
+            let target_parent_id = target_node.parent_id.clone();
+
+            // 更新所有直接子节点的 parent_id
+            for node in &mut nodes {
+                if node.parent_id.as_ref() == Some(&node_id) {
+                    node.parent_id = target_parent_id.clone();
+                }
+            }
+
+            // 移除目标节点
+            nodes.retain(|n| n.id != node_id);
+
+            // 序列化并更新
+            let updated_json = serde_json::to_string(&nodes)
+                .map_err(|e| PersistenceError::DatabaseError(format!("Failed to serialize nodes: {}", e)))?;
+
+            conn_guard.execute(
+                "UPDATE recursive_conversations SET nodes_data = ?1, updated_at = ?2 WHERE id = ?3",
+                params![updated_json, now, conv_id],
+            )?;
+
+            return Ok(());
+        }
+    }
+
+    Err(PersistenceError::DatabaseError(format!("Node not found: {}", node_id)))
+}
+
 /// 获取从根节点到指定节点的路径（用于构建上下文）
 /// 返回的节点列表按从根到当前节点的顺序排列
 pub fn get_node_path_to_root(node_id: &str) -> Result<Vec<RecursiveNode>, PersistenceError> {

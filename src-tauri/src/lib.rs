@@ -101,6 +101,7 @@ pub fn run() {
             persistence_system::tauri_bridge::update_recursive_node_content,
             persistence_system::tauri_bridge::update_recursive_node_expanded,
             persistence_system::tauri_bridge::delete_recursive_node,
+            persistence_system::tauri_bridge::delete_recursive_node_keep_children,
             // 快捷键配置管理
             persistence_system::tauri_bridge::get_all_keyboard_shortcuts,
             persistence_system::tauri_bridge::update_keyboard_shortcut,

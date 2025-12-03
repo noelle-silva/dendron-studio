@@ -1,12 +1,13 @@
 import { memo, useEffect, useRef, useState } from 'react';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Handle, Position } from 'reactflow';
-import { Box, Paper, Typography, Avatar, IconButton, Chip } from '@mui/material';
-import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess } from '@mui/icons-material';
+import { Box, Paper, Typography, Avatar, IconButton, Chip, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
+import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess, Delete as DeleteIcon } from '@mui/icons-material';
 import { invoke } from '@tauri-apps/api/core';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
-import { updateNodeSize, updateNodeExpanded } from '@/store/recursiveChatSlice';
+import { updateNodeSize, updateNodeExpanded, deleteNodeCascade, deleteNodeKeepChildren } from '@/store/recursiveChatSlice';
+import type { RootState } from '@/store/store';
 import { MessageContent } from '@/components/chat/MessageContent';
 import * as imageClient from '@/ui_system/modules/persistence_client/imageClient';
 
@@ -23,12 +24,24 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
   const { node, isSelected, onSelect } = data;
   const isUser = node.role === 'user';
 
+  // 从 Redux 获取所有节点（用于检测子节点）
+  const allNodes = useSelector((state: RootState) => state.recursiveChat.nodes);
+
   // 测量节点尺寸的 ref
   const nodeRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
 
   // 是否需要显示展开/收起按钮
   const [needsToggle, setNeedsToggle] = useState(false);
+
+  // 右键菜单状态
+  const [contextMenu, setContextMenu] = useState<{
+    mouseX: number;
+    mouseY: number;
+  } | null>(null);
+
+  // 删除模式选择对话框状态
+  const [deleteModeDialogOpen, setDeleteModeDialogOpen] = useState(false);
 
   // AI 角色信息
   const [aiRole, setAiRole] = useState<{
@@ -163,9 +176,82 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
     }
   };
 
+  // 处理右键菜单
+  const handleContextMenu = (event: React.MouseEvent) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    // 草稿节点不显示删除菜单
+    if (node.role === 'draft') return;
+
+    setContextMenu({
+      mouseX: event.clientX,
+      mouseY: event.clientY,
+    });
+  };
+
+  const handleCloseContextMenu = () => {
+    setContextMenu(null);
+  };
+
+  // 点击删除菜单项
+  const handleDeleteClick = () => {
+    handleCloseContextMenu();
+
+    // 检查是否有子节点
+    const hasChildren = Object.values(allNodes).some(n => n.parent_id === node.id);
+
+    if (!hasChildren) {
+      // 没有子节点，直接级联删除
+      handleDeleteCascade();
+      return;
+    }
+
+    // 有子节点，弹出选择对话框
+    setDeleteModeDialogOpen(true);
+  };
+
+  // 级联删除
+  const handleDeleteCascade = async () => {
+    setDeleteModeDialogOpen(false);
+
+    try {
+      // 调用后端 API
+      await invoke('delete_recursive_node', {
+        nodeId: node.id,
+      });
+
+      // 更新前端状态
+      dispatch(deleteNodeCascade(node.id));
+    } catch (error) {
+      console.error('Failed to delete node cascade:', error);
+      alert('删除失败：' + error);
+    }
+  };
+
+  // 保留子节点删除
+  const handleDeleteKeepChildren = async () => {
+    setDeleteModeDialogOpen(false);
+
+    try {
+      // 调用后端 API
+      await invoke('delete_recursive_node_keep_children', {
+        nodeId: node.id,
+      });
+
+      // 更新前端状态
+      dispatch(deleteNodeKeepChildren(node.id));
+    } catch (error) {
+      console.error('Failed to delete node keep children:', error);
+      alert('删除失败：' + error);
+    }
+  };
+
   return (
+    <>
     <Paper
       ref={nodeRef}
+      onContextMenu={handleContextMenu}
       sx={{
         width: 600,  // 用户节点和AI节点统一宽度600px
         minHeight: 120,
@@ -285,6 +371,68 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
 
       <Handle type="source" position={Position.Right} />
     </Paper>
+
+    {/* 右键菜单 */}
+    <Menu
+      open={contextMenu !== null}
+      onClose={handleCloseContextMenu}
+      anchorReference="anchorPosition"
+      anchorPosition={
+        contextMenu !== null
+          ? { top: contextMenu.mouseY, left: contextMenu.mouseX }
+          : undefined
+      }
+    >
+      <MenuItem onClick={handleDeleteClick}>
+        <DeleteIcon fontSize="small" sx={{ mr: 1 }} />
+        删除节点
+      </MenuItem>
+    </Menu>
+
+    {/* 删除模式选择对话框 */}
+    <Dialog
+      open={deleteModeDialogOpen}
+      onClose={() => setDeleteModeDialogOpen(false)}
+    >
+      <DialogTitle>选择删除方式</DialogTitle>
+      <DialogContent>
+        <DialogContentText>
+          请选择如何删除节点 "{node.content.substring(0, 30)}{node.content.length > 30 ? '...' : ''}"
+        </DialogContentText>
+
+        <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+          <Button
+            variant="outlined"
+            startIcon={<DeleteIcon />}
+            onClick={handleDeleteCascade}
+            fullWidth
+          >
+            删除节点及所有子节点
+          </Button>
+
+          <Button
+            variant="outlined"
+            startIcon={<DeleteIcon />}
+            onClick={handleDeleteKeepChildren}
+            fullWidth
+          >
+            仅删除当前节点（保留子节点）
+          </Button>
+        </Box>
+
+        <DialogContentText sx={{ mt: 2, fontSize: '0.85rem', color: 'text.secondary' }}>
+          提示：<br />
+          • 级联删除会删除当前节点及其所有后代节点<br />
+          • 保留子节点会将子节点连接到当前节点的父节点
+        </DialogContentText>
+      </DialogContent>
+      <DialogActions>
+        <Button onClick={() => setDeleteModeDialogOpen(false)}>
+          取消
+        </Button>
+      </DialogActions>
+    </Dialog>
+    </>
   );
 });
 
