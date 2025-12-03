@@ -34,6 +34,9 @@ export interface RecursiveChatState {
   // UI 状态
   leftSidebarCollapsed: boolean;
   rightSidebarCollapsed: boolean;
+
+  // 草稿节点聚焦触发器
+  focusDraftInputTrigger: number;
 }
 
 const initialState: RecursiveChatState = {
@@ -57,6 +60,7 @@ const initialState: RecursiveChatState = {
       return false;
     }
   })(),
+  focusDraftInputTrigger: 0,
 };
 
 const recursiveChatSlice = createSlice({
@@ -173,6 +177,11 @@ const recursiveChatSlice = createSlice({
       }
     },
 
+    // 触发草稿节点输入框聚焦
+    focusDraftInput(state) {
+      state.focusDraftInputTrigger = Date.now();
+    },
+
     // 重置状态
     resetState() {
       return initialState;
@@ -195,6 +204,7 @@ export const {
   setSelectedNode,
   toggleLeftSidebar,
   toggleRightSidebar,
+  focusDraftInput,
   resetState,
 } = recursiveChatSlice.actions;
 

@@ -26,6 +26,7 @@ import {
   updateNodeExpanded,
   toggleLeftSidebar,
   toggleRightSidebar,
+  focusDraftInput,
 } from '@/store/recursiveChatSlice';
 import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChatSlice';
 import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNodeComponent';
@@ -433,6 +434,15 @@ export function RecursiveChatPage() {
 
     // 创建同级节点
     create_sibling_draft: handleAddSiblingDraft,
+
+    // 聚焦草稿节点输入框
+    focus_draft_input: () => {
+      if (!selectedNodeId) return;
+      const node = stateNodes[selectedNodeId];
+      if (!node || node.role !== 'draft') return;
+
+      dispatch(focusDraftInput());
+    },
   }), [selectedNodeId, stateNodes, dispatch, batchUpdateExpandedState]);
 
   // 注册快捷键

@@ -17,6 +17,7 @@ const ACTION_LABELS: Record<string, string> = {
   toggle_all_nodes: '展开/收起所有节点',
   create_child_draft: '创建子节点',
   create_sibling_draft: '创建同级节点',
+  focus_draft_input: '聚焦草稿节点输入框',
 };
 
 // 按顺序显示的操作列表
@@ -26,6 +27,7 @@ const ORDERED_ACTIONS = [
   'toggle_all_nodes',
   'create_child_draft',
   'create_sibling_draft',
+  'focus_draft_input',
 ];
 
 export function SettingsPage() {

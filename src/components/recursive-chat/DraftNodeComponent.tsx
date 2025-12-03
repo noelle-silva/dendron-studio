@@ -21,7 +21,7 @@ interface DraftNodeComponentProps {
 export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   const dispatch = useDispatch();
   const { node, isSelected } = data;
-  const { currentConversationId } = useSelector((state: RootState) => state.recursiveChat);
+  const { currentConversationId, focusDraftInputTrigger } = useSelector((state: RootState) => state.recursiveChat);
 
   const [content, setContent] = useState(node.content);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
@@ -30,6 +30,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
   // 测量节点尺寸的 ref
   const nodeRef = useRef<HTMLDivElement>(null);
+
+  // 输入框 ref
+  const inputRef = useRef<HTMLInputElement>(null);
 
   // 加载可用角色
   useEffect(() => {
@@ -65,6 +68,13 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       resizeObserver.disconnect();
     };
   }, [node.id, dispatch, content]); // content 变化时重新测量
+
+  // 监听聚焦触发器
+  useEffect(() => {
+    if (focusDraftInputTrigger > 0 && isSelected && inputRef.current) {
+      inputRef.current.focus();
+    }
+  }, [focusDraftInputTrigger, isSelected]);
 
   const loadRoles = async () => {
     try {
@@ -209,6 +219,19 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
     }
   };
 
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      if (e.shiftKey) {
+        // Shift+Enter: 换行 (TextField 默认行为，不需要处理)
+        return;
+      } else {
+        // Enter: 发送
+        e.preventDefault();
+        handleSend();
+      }
+    }
+  };
+
   return (
     <Paper
       ref={nodeRef}
@@ -259,8 +282,10 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
           placeholder="输入你的问题..."
           value={content}
           onChange={(e) => setContent(e.target.value)}
+          onKeyDown={handleKeyDown}
           disabled={isSending}
           size="small"
+          inputRef={inputRef}
         />
 
         {/* 操作按钮 */}

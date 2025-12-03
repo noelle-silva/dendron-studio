@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 9;
+const CURRENT_VERSION: i64 = 10;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -63,6 +63,7 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         7 => apply_migration_v7(conn)?,
         8 => apply_migration_v8(conn)?,
         9 => apply_migration_v9(conn)?,
+        10 => apply_migration_v10(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -544,6 +545,18 @@ fn apply_migration_v9(conn: &rusqlite::Connection) -> Result<(), PersistenceErro
     conn.execute(
         "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
          VALUES ('toggle_all_nodes', NULL, ?1, ?2)",
+        rusqlite::params![now, now],
+    )?;
+
+    Ok(())
+}
+
+// 版本 10 迁移：添加 focus_draft_input 快捷键操作
+fn apply_migration_v10(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    let now = chrono::Utc::now().timestamp();
+    conn.execute(
+        "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
+         VALUES ('focus_draft_input', NULL, ?1, ?2)",
         rusqlite::params![now, now],
     )?;
 
