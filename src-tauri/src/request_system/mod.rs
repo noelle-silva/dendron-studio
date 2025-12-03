@@ -422,6 +422,7 @@ pub async fn get_available_models(provider_id: i64) -> Result<Vec<String>, Reque
 /// # 参数
 /// - `role_id`: AI 角色 ID
 /// - `node_id`: 当前节点 ID（通常是用户刚创建的节点）
+/// - `temp_model`: 临时模型（可选，用于覆盖角色默认模型）
 ///
 /// # 返回
 /// - `Stream<Item = Result<String, RequestError>>`: 文本块流
@@ -434,6 +435,7 @@ pub async fn get_available_models(provider_id: i64) -> Result<Vec<String>, Reque
 pub async fn send_recursive_node_message_stream(
     role_id: i64,
     node_id: String,
+    temp_model: Option<String>,
 ) -> Result<impl Stream<Item = Result<String, RequestError>>, RequestError> {
     // 1. 获取从根节点到当前节点的路径
     let nodes = crate::persistence_system::recursive_chat_manager::get_node_path_to_root(&node_id)
@@ -445,7 +447,18 @@ pub async fn send_recursive_node_message_stream(
     // 3. 提取配置参数
     let api_key = config.api_key;
     let base_url = config.base_url;
-    let model = config.model;
+
+    // 如果提供了临时模型，使用临时模型；否则使用角色默认模型
+    let model = if let Some(temp) = temp_model {
+        if !temp.is_empty() {
+            temp
+        } else {
+            config.model
+        }
+    } else {
+        config.model
+    };
+
     let system_prompt = config.system_prompt;
     let temperature = config.temperature;
     let max_tokens = config.max_tokens;

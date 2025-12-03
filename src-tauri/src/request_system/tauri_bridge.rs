@@ -302,9 +302,10 @@ pub async fn send_recursive_node_message_stream(
     app: AppHandle,
     node_id: String,
     role_id: i64,
+    temp_model: Option<String>,
 ) -> Result<(), String> {
     // 调用 request_system 发送流式请求
-    let stream = super::send_recursive_node_message_stream(role_id, node_id)
+    let stream = super::send_recursive_node_message_stream(role_id, node_id, temp_model)
         .await
         .map_err(|e| e.to_string())?;
 

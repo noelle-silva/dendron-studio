@@ -62,13 +62,16 @@ export async function sendConversationMessageStream(
  *
  * @param nodeId 用户节点 ID
  * @param roleId AI 角色 ID
+ * @param tempModel 临时模型（可选，用于覆盖角色默认模型）
  */
 export async function sendRecursiveNodeMessageStream(
   nodeId: string,
-  roleId: number
+  roleId: number,
+  tempModel?: string | null
 ): Promise<void> {
   return invoke('send_recursive_node_message_stream', {
     nodeId,
     roleId,
+    tempModel: tempModel || null,
   });
 }

@@ -8,7 +8,9 @@ import { listen } from '@tauri-apps/api/event';
 import type { RootState } from '@/ui_system/modules/store_module';
 import type { RecursiveNode } from '@/store/recursiveChatSlice';
 import { deleteNode, setSelectedNode, updateNodeSize, updateNodeContent } from '@/store/recursiveChatSlice';
-import { sendRecursiveNodeMessageStream } from '@/ui_system/modules/request_client/chat';
+import { sendRecursiveNodeMessageStream, getModels } from '@/ui_system/modules/request_client/chat';
+import { aiConfig } from '@/ui_system/modules/persistence_client';
+import type { Role } from '@/ui_system/modules/persistence_client/types';
 
 interface DraftNodeComponentProps {
   data: {
@@ -25,8 +27,11 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
   const [content, setContent] = useState(node.content);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
-  const [availableRoles, setAvailableRoles] = useState<any[]>([]);
+  const [availableRoles, setAvailableRoles] = useState<Role[]>([]);
   const [isSending, setIsSending] = useState(false);
+  const [tempModel, setTempModel] = useState<string | null>(null);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [currentProviderId, setCurrentProviderId] = useState<number | null>(null);
 
   // 测量节点尺寸的 ref
   const nodeRef = useRef<HTMLDivElement>(null);
@@ -38,6 +43,41 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
   useEffect(() => {
     loadRoles();
   }, []);
+
+  // 监听角色变化，加载对应供应商的模型列表
+  useEffect(() => {
+    const loadModelsForRole = async () => {
+      if (!selectedRoleId || availableRoles.length === 0) {
+        setAvailableModels([]);
+        setCurrentProviderId(null);
+        setTempModel(null);
+        return;
+      }
+
+      const selectedRole = availableRoles.find(role => role.id === selectedRoleId);
+      if (!selectedRole) {
+        console.warn('Selected role not found in available roles');
+        return;
+      }
+
+      // 如果供应商没变，不重新加载
+      if (currentProviderId === selectedRole.providerId) return;
+
+      try {
+        console.log('Loading models for provider:', selectedRole.providerId);
+        const models = await getModels(selectedRole.providerId);
+        console.log('Loaded models:', models);
+        setAvailableModels(models);
+        setCurrentProviderId(selectedRole.providerId);
+        setTempModel(null); // 重置临时模型选择
+      } catch (error) {
+        console.error('Failed to load models:', error);
+        setAvailableModels([]);
+      }
+    };
+
+    loadModelsForRole();
+  }, [selectedRoleId, availableRoles, currentProviderId]);
 
   // 测量并上报节点尺寸
   useEffect(() => {
@@ -78,9 +118,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
   const loadRoles = async () => {
     try {
-      const roles = await invoke<any[]>('get_ai_roles', { activeOnly: true });
+      const roles = await aiConfig.getRoles(true);
       setAvailableRoles(roles);
-      if (roles.length > 0) {
+      if (roles.length > 0 && !selectedRoleId) {
         setSelectedRoleId(roles[0].id);
       }
     } catch (error) {
@@ -140,7 +180,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         content: '思考中...',
         aiRoleId: selectedRole.id,
         model: selectedRole.model,
-        tempModel: null,
+        tempModel: tempModel,
       });
 
       // 重新加载节点，显示用户节点和AI占位节点
@@ -212,7 +252,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       });
 
       // 发送流式请求
-      await sendRecursiveNodeMessageStream(userNodeId, selectedRoleId);
+      await sendRecursiveNodeMessageStream(userNodeId, selectedRoleId, tempModel);
 
     } catch (error) {
       console.error('[DraftNode] 发送失败:', error);
@@ -263,64 +303,97 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       <Handle type="target" position={Position.Left} />
 
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-        {/* 角色选择 */}
-        <FormControl size="small" fullWidth>
-          <InputLabel id="role-select-label">选择 AI 角色</InputLabel>
-          <Select
-            labelId="role-select-label"
-            value={selectedRoleId || ''}
-            label="选择 AI 角色"
-            onChange={(e) => setSelectedRoleId(Number(e.target.value))}
-            disabled={isSending || availableRoles.length === 0}
-            displayEmpty
-          >
-            {availableRoles.length === 0 ? (
-              <MenuItem value="" disabled>
-                加载中...
-              </MenuItem>
-            ) : (
-              availableRoles.map((role) => (
-                <MenuItem key={role.id} value={role.id}>
-                  {role.name}
+        {/* 第一行：角色选择 + 临时模型 */}
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          {/* 角色选择 */}
+          <FormControl size="small" sx={{ flex: 1 }}>
+            <InputLabel id="role-select-label">选择 AI 角色</InputLabel>
+            <Select
+              labelId="role-select-label"
+              value={selectedRoleId || ''}
+              label="选择 AI 角色"
+              onChange={(e) => setSelectedRoleId(Number(e.target.value))}
+              disabled={isSending || availableRoles.length === 0}
+              displayEmpty
+            >
+              {availableRoles.length === 0 ? (
+                <MenuItem value="" disabled>
+                  加载中...
                 </MenuItem>
-              ))
-            )}
-          </Select>
-        </FormControl>
+              ) : (
+                availableRoles.map((role) => (
+                  <MenuItem key={role.id} value={role.id}>
+                    {role.name}
+                  </MenuItem>
+                ))
+              )}
+            </Select>
+          </FormControl>
 
-        {/* 内容输入 */}
-        <TextField
-          multiline
-          rows={4}
-          fullWidth
-          placeholder="输入你的问题..."
-          value={content}
-          onChange={(e) => setContent(e.target.value)}
-          onKeyDown={handleKeyDown}
-          disabled={isSending}
-          size="small"
-          inputRef={inputRef}
-        />
+          {/* 临时模型选择 */}
+          <FormControl size="small" sx={{ flex: 1 }}>
+            <InputLabel id="temp-model-select-label">临时模型</InputLabel>
+            <Select
+              labelId="temp-model-select-label"
+              value={tempModel || ''}
+              label="临时模型"
+              onChange={(e) => setTempModel(e.target.value || null)}
+              disabled={isSending || !selectedRoleId}
+              displayEmpty
+            >
+              {availableModels.map((model) => (
+                <MenuItem key={model} value={model}>
+                  {model}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
+        </Box>
 
-        {/* 操作按钮 */}
-        <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end' }}>
-          <Button
-            size="small"
-            startIcon={<CloseIcon />}
-            onClick={handleCancel}
+        {/* 第二行：输入框 + 按钮 */}
+        <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start' }}>
+          {/* 内容输入 */}
+          <TextField
+            multiline
+            rows={4}
+            sx={{ flex: 1 }}
+            placeholder="输入你的问题..."
+            value={content}
+            onChange={(e) => setContent(e.target.value)}
+            onKeyDown={handleKeyDown}
             disabled={isSending}
-          >
-            取消
-          </Button>
-          <Button
-            variant="contained"
             size="small"
-            endIcon={isSending ? <CircularProgress size={16} /> : <SendIcon />}
-            onClick={handleSend}
-            disabled={!content.trim() || !selectedRoleId || isSending}
-          >
-            {isSending ? '发送中...' : '发送'}
-          </Button>
+            inputRef={inputRef}
+            variant="outlined"
+            InputProps={{
+              sx: {
+                '& fieldset': {
+                  border: 'none',
+                },
+              },
+            }}
+          />
+
+          {/* 操作按钮 */}
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Button
+              size="small"
+              onClick={handleCancel}
+              disabled={isSending}
+              sx={{ minWidth: 'auto', px: 1 }}
+            >
+              <CloseIcon />
+            </Button>
+            <Button
+              variant="contained"
+              size="small"
+              onClick={handleSend}
+              disabled={!content.trim() || !selectedRoleId || isSending}
+              sx={{ minWidth: 'auto', px: 1 }}
+            >
+              {isSending ? <CircularProgress size={16} /> : <SendIcon />}
+            </Button>
+          </Box>
         </Box>
       </Box>
 
