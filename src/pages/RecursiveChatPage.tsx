@@ -230,6 +230,20 @@ export function RecursiveChatPage() {
       if (direction) {
         event.preventDefault(); // 阻止默认的滚动行为
 
+        // 按下 Ctrl 时，滚动选中节点内容
+        if (event.ctrlKey && (direction === 'up' || direction === 'down')) {
+          const selectedNodeContent = document.querySelector(
+            `.node-content-scrollable[data-node-id="${selectedNodeId}"]`
+          ) as HTMLElement;
+
+          if (selectedNodeContent) {
+            const scrollAmount = 40; // 每次滚动的像素数
+            selectedNodeContent.scrollTop += direction === 'down' ? scrollAmount : -scrollAmount;
+          }
+          return;
+        }
+
+        // 没有按 Ctrl 时，导航到其他节点
         const nextNodeId = findNextNodeInDirection(
           selectedNodeId,
           direction,
