@@ -171,6 +171,8 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       {/* 内容区域 */}
       <Box
         ref={contentRef}
+        className="node-content-scrollable"
+        data-node-id={node.id}
         sx={{
           position: 'relative',
           maxHeight: node.expanded ? '600px' : '120px',

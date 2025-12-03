@@ -242,6 +242,36 @@ export function RecursiveChatPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [selectedNodeId, stateNodes, dispatch]);
 
+  // 全局Ctrl+滚轮：滚动选中节点内容
+  useEffect(() => {
+    const handleGlobalWheel = (e: WheelEvent) => {
+      // 只处理按下Ctrl的情况
+      if (!e.ctrlKey || !selectedNodeId) return;
+
+      // 检查事件目标是否在节点内部
+      const target = e.target as HTMLElement;
+      const isInsideNode = target.closest('.react-flow__node');
+
+      // 如果已经在节点内部，节点组件会处理，这里不需要处理
+      if (isInsideNode) return;
+
+      // 在空白区域按Ctrl+滚轮，滚动选中的节点
+      const selectedNodeContent = document.querySelector(
+        `.node-content-scrollable[data-node-id="${selectedNodeId}"]`
+      ) as HTMLElement;
+
+      if (selectedNodeContent) {
+        e.preventDefault();
+        e.stopPropagation();
+        selectedNodeContent.scrollTop += e.deltaY;
+      }
+    };
+
+    // 使用捕获阶段
+    window.addEventListener('wheel', handleGlobalWheel, { passive: false, capture: true });
+    return () => window.removeEventListener('wheel', handleGlobalWheel, { capture: true });
+  }, [selectedNodeId]);
+
   // 检查节点是否在选中节点的路径上
   const isNodeInPath = useCallback((nodeId: string): boolean => {
     if (!selectedNodeId) return false;
