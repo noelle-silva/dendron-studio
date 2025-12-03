@@ -1,7 +1,7 @@
-import { useEffect, useCallback, useRef, useMemo } from 'react';
+import { useEffect, useCallback, useRef, useMemo, useState } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
-import { Box, Paper, IconButton, Tooltip, Fab } from '@mui/material';
-import { Add as AddIcon, Menu as MenuIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon, NavigateBefore as NavigateBeforeIcon, NavigateNext as NavigateNextIcon } from '@mui/icons-material';
+import { Box, Paper, IconButton, Tooltip, Fab, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
+import { Add as AddIcon, Menu as MenuIcon, ChevronLeft as ChevronLeftIcon, ChevronRight as ChevronRightIcon, NavigateBefore as NavigateBeforeIcon, NavigateNext as NavigateNextIcon, Delete as DeleteIcon } from '@mui/icons-material';
 import ReactFlow, {
   Node,
   Edge,
@@ -58,6 +58,11 @@ export function RecursiveChatPage() {
 
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+
+  // 右键菜单和删除对话框状态
+  const [contextMenu, setContextMenu] = useState<{ mouseX: number; mouseY: number; conversationId: number } | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [conversationToDelete, setConversationToDelete] = useState<number | null>(null);
 
   // 保存位置信息的引用，用于方向键导航
   const positionsRef = useRef<Map<string, { x: number; y: number }>>(new Map());
@@ -478,6 +483,61 @@ export function RecursiveChatPage() {
   // 注册快捷键
   useKeyboardShortcuts(keyboardHandlers);
 
+  // 处理右键菜单
+  const handleContextMenu = (event: React.MouseEvent, conversationId: number) => {
+    event.preventDefault();
+    setContextMenu({
+      mouseX: event.clientX,
+      mouseY: event.clientY,
+      conversationId,
+    });
+  };
+
+  // 关闭右键菜单
+  const handleCloseContextMenu = () => {
+    setContextMenu(null);
+  };
+
+  // 打开删除确认对话框
+  const handleDeleteClick = () => {
+    if (contextMenu) {
+      setConversationToDelete(contextMenu.conversationId);
+      setDeleteDialogOpen(true);
+      handleCloseContextMenu();
+    }
+  };
+
+  // 确认删除会话
+  const handleConfirmDelete = async () => {
+    if (!conversationToDelete) return;
+
+    try {
+      await invoke('delete_recursive_conversation', {
+        conversationId: conversationToDelete,
+      });
+
+      // 如果删除的是当前会话,清空选择
+      if (conversationToDelete === currentConversationId) {
+        dispatch(setCurrentConversation(null));
+      }
+
+      // 重新加载会话列表
+      await loadConversationsList();
+
+      setDeleteDialogOpen(false);
+      setConversationToDelete(null);
+    } catch (error) {
+      console.error('Failed to delete conversation:', error);
+      alert('删除会话失败');
+    }
+  };
+
+  // 取消删除
+  const handleCancelDelete = () => {
+    setDeleteDialogOpen(false);
+    setConversationToDelete(null);
+  };
+
   // 处理边的连接
   const onConnect = useCallback(
     (params: Connection) => setEdges((eds) => addEdge(params, eds)),
@@ -516,6 +576,7 @@ export function RecursiveChatPage() {
                   '&:hover': { bgcolor: 'action.hover' },
                 }}
                 onClick={() => dispatch(setCurrentConversation(conv.id))}
+                onContextMenu={(e) => handleContextMenu(e, conv.id)}
               >
                 {conv.title}
               </Box>
@@ -649,6 +710,42 @@ export function RecursiveChatPage() {
           </Box>
         </Paper>
       )}
+
+      {/* 右键菜单 */}
+      <Menu
+        open={contextMenu !== null}
+        onClose={handleCloseContextMenu}
+        anchorReference="anchorPosition"
+        anchorPosition={
+          contextMenu !== null
+            ? { top: contextMenu.mouseY, left: contextMenu.mouseX }
+            : undefined
+        }
+      >
+        <MenuItem onClick={handleDeleteClick}>
+          <DeleteIcon fontSize="small" sx={{ mr: 1 }} />
+          删除会话
+        </MenuItem>
+      </Menu>
+
+      {/* 删除确认对话框 */}
+      <Dialog
+        open={deleteDialogOpen}
+        onClose={handleCancelDelete}
+      >
+        <DialogTitle>确认删除</DialogTitle>
+        <DialogContent>
+          <DialogContentText>
+            确定要删除这个会话吗？此操作将删除会话及其所有节点,无法撤销。
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={handleCancelDelete}>取消</Button>
+          <Button onClick={handleConfirmDelete} color="error" variant="contained">
+            删除
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 }
