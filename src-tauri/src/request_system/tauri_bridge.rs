@@ -304,6 +304,9 @@ pub async fn send_recursive_node_message_stream(
     role_id: i64,
     temp_model: Option<String>,
 ) -> Result<(), String> {
+    // 预先克隆 node_id，供异步任务使用，避免 move 后丢失
+    let node_id_clone = node_id.clone();
+
     // 调用 request_system 发送流式请求
     let stream = super::send_recursive_node_message_stream(role_id, node_id, temp_model)
         .await
@@ -311,6 +314,7 @@ pub async fn send_recursive_node_message_stream(
 
     // 在后台处理流式响应
     tokio::spawn(async move {
+        let node_id = node_id_clone;
         let mut stream = Box::pin(stream);
         let mut full_response = String::new();
 
@@ -319,23 +323,39 @@ pub async fn send_recursive_node_message_stream(
                 Ok(chunk) => {
                     full_response.push_str(&chunk);
                     // 发送文本块事件
-                    if let Err(e) = app.emit("recursive-message-chunk", chunk) {
+                    if let Err(e) = app.emit(
+                        "recursive-message-chunk",
+                        serde_json::json!({
+                            "node_id": node_id,
+                            "chunk": chunk
+                        }),
+                    ) {
                         eprintln!("Failed to emit recursive-message-chunk: {}", e);
                         break;
                     }
                 }
                 Err(e) => {
                     // 发送错误事件
-                    let _ = app.emit("recursive-message-error", e.to_string());
+                    let _ = app.emit(
+                        "recursive-message-error",
+                        serde_json::json!({
+                            "node_id": node_id,
+                            "error": e.to_string()
+                        }),
+                    );
                     return;
                 }
             }
         }
 
         // 流式结束后，发送完成事件，包含完整响应
-        let _ = app.emit("recursive-message-complete", serde_json::json!({
-            "content": full_response
-        }));
+        let _ = app.emit(
+            "recursive-message-complete",
+            serde_json::json!({
+                "node_id": node_id,
+                "content": full_response
+            }),
+        );
     });
 
     Ok(())

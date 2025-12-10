@@ -218,8 +218,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       // 标记开始流式传输
       dispatch(setNodeStreaming({ id: aiNodeId, isStreaming: true }));
 
-      const unlistenChunk = await listen<string>('recursive-message-chunk', (event) => {
-        streamingContent += event.payload;
+      const unlistenChunk = await listen<{ node_id: string; chunk: string }>('recursive-message-chunk', (event) => {
+        if (event.payload.node_id !== userNodeId) return;
+        streamingContent += event.payload.chunk;
 
         // 节流更新：每 150ms 更新一次（平衡性能和实时性）
         if (updateTimer) {
@@ -235,7 +236,8 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         }, 150);
       });
 
-      const unlistenComplete = await listen<{ content: string }>('recursive-message-complete', async (event) => {
+      const unlistenComplete = await listen<{ node_id: string; content: string }>('recursive-message-complete', async (event) => {
+        if (event.payload.node_id !== userNodeId) return;
         // 清理定时器
         if (updateTimer) {
           clearTimeout(updateTimer);
@@ -264,8 +266,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         setIsSending(false);
       });
 
-      const unlistenError = await listen<string>('recursive-message-error', async (event) => {
-        const errorContent = `错误: ${event.payload}`;
+      const unlistenError = await listen<{ node_id: string; error: string }>('recursive-message-error', async (event) => {
+        if (event.payload.node_id !== userNodeId) return;
+        const errorContent = `错误: ${event.payload.error}`;
 
         // 更新AI节点为错误内容
         await invoke('update_recursive_node_content', {
@@ -284,7 +287,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         unlistenError();
 
         setIsSending(false);
-        alert(`AI请求失败: ${event.payload}`);
+        alert(`AI请求失败: ${event.payload.error}`);
       });
 
       // 发送流式请求
