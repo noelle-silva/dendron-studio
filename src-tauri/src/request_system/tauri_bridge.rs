@@ -341,3 +341,72 @@ pub async fn send_recursive_node_message_stream(
     Ok(())
 }
 
+
+// ============= 直接消息接口（不依赖角色/会话）=============
+
+/// 直接发送消息（非流式）
+#[command]
+pub async fn send_direct_message(
+    provider_id: i64,
+    model: String,
+    system_prompt: String,
+    user_message: String,
+    temperature: Option<f32>,
+    max_tokens: Option<i32>,
+) -> Result<String, String> {
+    request_system::send_direct_message(
+        provider_id,
+        model,
+        system_prompt,
+        user_message,
+        temperature,
+        max_tokens,
+    )
+    .await
+    .map_err(|e| e.to_string())
+}
+
+/// 直接发送消息（流式）
+#[command]
+pub async fn send_direct_message_stream(
+    app: AppHandle,
+    provider_id: i64,
+    model: String,
+    system_prompt: String,
+    user_message: String,
+    temperature: Option<f32>,
+    max_tokens: Option<i32>,
+) -> Result<(), String> {
+    let stream = request_system::send_direct_message_stream(
+        provider_id,
+        model,
+        system_prompt,
+        user_message,
+        temperature,
+        max_tokens,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    // 在后台处理流式响应
+    tokio::spawn(async move {
+        let mut stream = Box::pin(stream);
+        while let Some(result) = stream.next().await {
+            match result {
+                Ok(chunk) => {
+                    if let Err(e) = app.emit("message-chunk", chunk) {
+                        eprintln!("Failed to emit message-chunk: {}", e);
+                        break;
+                    }
+                }
+                Err(e) => {
+                    let _ = app.emit("message-error", e.to_string());
+                    return;
+                }
+            }
+        }
+        let _ = app.emit("message-complete", ());
+    });
+
+    Ok(())
+}

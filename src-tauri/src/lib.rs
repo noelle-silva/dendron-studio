@@ -106,6 +106,16 @@ pub fn run() {
             persistence_system::tauri_bridge::get_all_keyboard_shortcuts,
             persistence_system::tauri_bridge::update_keyboard_shortcut,
             persistence_system::tauri_bridge::is_key_combination_used,
+            // 提示词模板管理
+            persistence_system::tauri_bridge::get_prompt_templates,
+            persistence_system::tauri_bridge::create_prompt_template,
+            persistence_system::tauri_bridge::update_prompt_template,
+            persistence_system::tauri_bridge::delete_prompt_template,
+            // 工具页面管理
+            persistence_system::tauri_bridge::get_tool_pages,
+            persistence_system::tauri_bridge::create_tool_page,
+            persistence_system::tauri_bridge::update_tool_page,
+            persistence_system::tauri_bridge::delete_tool_page,
             // request_system 的 Commands
             request_system::tauri_bridge::send_chat_message,
             request_system::tauri_bridge::send_chat_message_stream,
@@ -114,6 +124,8 @@ pub fn run() {
             request_system::tauri_bridge::send_recursive_node_message,
             request_system::tauri_bridge::send_recursive_node_message_stream,
             request_system::tauri_bridge::get_available_models,
+            request_system::tauri_bridge::send_direct_message,
+            request_system::tauri_bridge::send_direct_message_stream,
         ])
         .run(tauri::generate_context!())
         .expect("启动 Tauri 应用时出错");

@@ -495,3 +495,123 @@ pub async fn send_recursive_node_message_stream(
     // 7. 返回处理后的流
     Ok(stream_handler::handle_stream(response))
 }
+
+/// 直接发送消息到 AI（不依赖角色/会话系统）
+///
+/// # 参数
+/// - `provider_id`: AI 供应商 ID
+/// - `model`: 模型名称
+/// - `system_prompt`: 系统提示词
+/// - `user_message`: 用户输入的消息内容
+/// - `temperature`: 温度参数（可选）
+/// - `max_tokens`: 最大token数（可选）
+///
+/// # 返回
+/// - `Ok(String)`: AI 的回复内容
+/// - `Err(RequestError)`: 请求过程中的错误
+pub async fn send_direct_message(
+    provider_id: i64,
+    model: String,
+    system_prompt: String,
+    user_message: String,
+    temperature: Option<f32>,
+    max_tokens: Option<i32>,
+) -> Result<String, RequestError> {
+    // 1. 加载供应商配置
+    let provider_config = config_manager::load_provider_config(provider_id)?;
+
+    // 2. 提取配置参数
+    let api_key = provider_config.api_key;
+    let base_url = provider_config.base_url;
+
+    // 3. 构造消息
+    let messages = vec![
+        message_builder::create_text_message("system", &system_prompt),
+        message_builder::create_text_message("user", &user_message),
+    ];
+
+    // 4. 构造请求（非流式）
+    let request = request_builder::build_chat_request(
+        messages,
+        model,
+        temperature,
+        max_tokens,
+        None,  // top_p
+        None,  // top_k
+        None,  // stream
+    );
+
+    // 5. 发送请求
+    let timeout = timeout_control::default_timeout();
+    let response = http_sender::send_request(request, api_key, base_url, timeout).await?;
+
+    // 6. 提取回复内容
+    let reply = response
+        .choices
+        .first()
+        .map(|choice| match &choice.message.content {
+            api_models::MessageContent::Text { content } => content.clone(),
+            api_models::MessageContent::MultiModal { content } => {
+                content
+                    .iter()
+                    .filter_map(|part| part.text.clone())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            }
+        })
+        .unwrap_or_else(|| "No response".to_string());
+
+    Ok(reply)
+}
+
+/// 直接发送消息到 AI（流式，不依赖角色/会话系统）
+///
+/// # 参数
+/// - `provider_id`: AI 供应商 ID
+/// - `model`: 模型名称
+/// - `system_prompt`: 系统提示词
+/// - `user_message`: 用户输入的消息内容
+/// - `temperature`: 温度参数（可选）
+/// - `max_tokens`: 最大token数（可选）
+///
+/// # 返回
+/// - `Stream<Item = Result<String, RequestError>>`: 文本块流
+pub async fn send_direct_message_stream(
+    provider_id: i64,
+    model: String,
+    system_prompt: String,
+    user_message: String,
+    temperature: Option<f32>,
+    max_tokens: Option<i32>,
+) -> Result<impl Stream<Item = Result<String, RequestError>>, RequestError> {
+    // 1. 加载供应商配置
+    let provider_config = config_manager::load_provider_config(provider_id)?;
+
+    // 2. 提取配置参数
+    let api_key = provider_config.api_key;
+    let base_url = provider_config.base_url;
+
+    // 3. 构造消息
+    let messages = vec![
+        message_builder::create_text_message("system", &system_prompt),
+        message_builder::create_text_message("user", &user_message),
+    ];
+
+    // 4. 构造请求（流式）
+    let request = request_builder::build_chat_request(
+        messages,
+        model,
+        temperature,
+        max_tokens,
+        None,  // top_p
+        None,  // top_k
+        Some(true),  // stream
+    );
+
+    // 5. 发送流式请求
+    let timeout = timeout_control::streaming_timeout();
+    let response = http_sender::send_request_stream(request, api_key, base_url, timeout).await?;
+
+    // 6. 返回处理后的流
+    Ok(stream_handler::handle_stream(response))
+}

@@ -522,3 +522,126 @@ pub fn is_key_combination_used(
     .map_err(|e| e.to_string())
 }
 
+// ============= 提示词模板管理接口 =============
+
+#[command]
+pub fn get_prompt_templates() -> Result<Vec<Value>, String> {
+    let sql = "SELECT * FROM prompt_templates ORDER BY created_at DESC";
+    query_executor::execute_query(sql, &[])
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn create_prompt_template(
+    name: String,
+    content: String,
+) -> Result<i64, String> {
+    let now = chrono::Utc::now().timestamp();
+    let (sql, params) = query_builder::build_insert(
+        "prompt_templates",
+        &json!({
+            "name": name,
+            "content": content,
+            "created_at": now,
+            "updated_at": now
+        }),
+    ).map_err(|e| e.to_string())?;
+
+    query_executor::execute_insert(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn update_prompt_template(
+    id: i64,
+    name: Option<String>,
+    content: Option<String>,
+) -> Result<usize, String> {
+    let mut updates = json!({});
+
+    if let Some(n) = name {
+        updates["name"] = json!(n);
+    }
+    if let Some(c) = content {
+        updates["content"] = json!(c);
+    }
+
+    updates["updated_at"] = json!(chrono::Utc::now().timestamp());
+
+    let (sql, params) = query_builder::build_update("prompt_templates", id, &updates)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn delete_prompt_template(id: i64) -> Result<usize, String> {
+    let sql = query_builder::build_delete("prompt_templates", id)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())
+}
+
+// ============= 工具页面管理接口 =============
+
+#[command]
+pub fn get_tool_pages() -> Result<Vec<Value>, String> {
+    let sql = "SELECT * FROM tool_pages ORDER BY created_at DESC";
+    query_executor::execute_query(sql, &[])
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn create_tool_page(
+    name: String,
+    template_ids: String,
+) -> Result<i64, String> {
+    let now = chrono::Utc::now().timestamp();
+    let (sql, params) = query_builder::build_insert(
+        "tool_pages",
+        &json!({
+            "name": name,
+            "template_ids": template_ids,
+            "created_at": now,
+            "updated_at": now
+        }),
+    ).map_err(|e| e.to_string())?;
+
+    query_executor::execute_insert(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn update_tool_page(
+    id: i64,
+    name: Option<String>,
+    template_ids: Option<String>,
+) -> Result<usize, String> {
+    let mut updates = json!({});
+
+    if let Some(n) = name {
+        updates["name"] = json!(n);
+    }
+    if let Some(t) = template_ids {
+        updates["template_ids"] = json!(t);
+    }
+
+    updates["updated_at"] = json!(chrono::Utc::now().timestamp());
+
+    let (sql, params) = query_builder::build_update("tool_pages", id, &updates)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &params)
+        .map_err(|e| e.to_string())
+}
+
+#[command]
+pub fn delete_tool_page(id: i64) -> Result<usize, String> {
+    let sql = query_builder::build_delete("tool_pages", id)
+        .map_err(|e| e.to_string())?;
+
+    query_executor::execute_update(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())
+}

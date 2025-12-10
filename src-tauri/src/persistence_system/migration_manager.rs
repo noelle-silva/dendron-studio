@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 12;
+const CURRENT_VERSION: i64 = 14;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -66,6 +66,8 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         10 => apply_migration_v10(conn)?,
         11 => apply_migration_v11(conn)?,
         12 => apply_migration_v12(conn)?,
+        13 => apply_migration_v13(conn)?,
+        14 => apply_migration_v14(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -630,6 +632,48 @@ fn apply_migration_v12(conn: &rusqlite::Connection) -> Result<(), PersistenceErr
         "INSERT OR IGNORE INTO keyboard_shortcuts (action, key_combination, created_at, updated_at)
          VALUES ('viewport_zoom_out', NULL, ?1, ?2)",
         rusqlite::params![now, now],
+    )?;
+
+    Ok(())
+}
+
+// 版本 13 迁移：创建提示词模板表
+fn apply_migration_v13(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS prompt_templates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_prompt_templates_name ON prompt_templates(name)",
+        [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 14 迁移：创建工具页面表
+fn apply_migration_v14(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS tool_pages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            template_ids TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_tool_pages_name ON tool_pages(name)",
+        [],
     )?;
 
     Ok(())

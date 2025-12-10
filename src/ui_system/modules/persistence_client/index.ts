@@ -3,5 +3,8 @@ export { file } from './file';
 export { aiConfig } from './aiConfig';
 export * as aiChat from './aiChat';
 export * as imageClient from './imageClient';
+export { templateClient } from './templateClient';
+export { toolPageClient } from './toolPageClient';
 export type { Provider, ProviderData, Role, RoleData } from './types';
 export type { Conversation, Message, CreateConversationParams, SendMessageParams, MessageCompletePayload } from './chatTypes';
+export type { Template, TemplateData, ToolPage, ToolPageData } from './aiToolTypes';

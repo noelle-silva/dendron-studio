@@ -1,7 +1,9 @@
-import { Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
-import { Home, Settings, CloudQueue, Person, Chat, AccountTree } from '@mui/icons-material';
+import { Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, Typography, Box } from '@mui/material';
+import { Home, Settings, CloudQueue, Person, Chat, AccountTree, Build, TextSnippet, Dashboard } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
 import { navigateTo, getCurrentRoute } from '@/ui_system/modules/router_module';
+import { toolPageClient } from '@/ui_system/modules/persistence_client';
+import type { ToolPage } from '@/ui_system/modules/persistence_client';
 
 const DRAWER_WIDTH = 260;
 
@@ -20,8 +22,14 @@ const menuItems: MenuItem[] = [
   { path: '/settings', label: '设置', icon: <Settings /> },
 ];
 
+const manageItems: MenuItem[] = [
+  { path: '/templates', label: '模板管理', icon: <TextSnippet /> },
+  { path: '/tool-pages', label: '工具页面管理', icon: <Dashboard /> },
+];
+
 export function AppSidebar() {
   const [currentPath, setCurrentPath] = useState('/');
+  const [toolPages, setToolPages] = useState<ToolPage[]>([]);
 
   useEffect(() => {
     try {
@@ -30,11 +38,25 @@ export function AppSidebar() {
     } catch {
       // Router not initialized yet
     }
+    loadToolPages();
   }, []);
+
+  async function loadToolPages() {
+    try {
+      const pages = await toolPageClient.getToolPages();
+      setToolPages(pages);
+    } catch (error) {
+      console.error('Failed to load tool pages:', error);
+    }
+  }
 
   const handleNavigation = (path: string) => {
     setCurrentPath(path);
     navigateTo(path);
+    // 如果从工具页面管理页面离开，刷新工具页面列表
+    if (currentPath === '/tool-pages') {
+      loadToolPages();
+    }
   };
 
   return (
@@ -60,6 +82,112 @@ export function AppSidebar() {
     >
       <List sx={{ px: 2, pt: 3 }}>
         {menuItems.map((item) => (
+          <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
+            <ListItemButton
+              selected={currentPath === item.path}
+              onClick={() => handleNavigation(item.path)}
+              sx={{
+                borderRadius: 1,
+                position: 'relative',
+                transition: 'all 0.3s',
+                color: 'text.secondary',
+                fontWeight: 500,
+                '&:hover': {
+                  bgcolor: 'rgba(0, 0, 0, 0.04)',
+                  color: 'primary.main',
+                },
+                '&.Mui-selected': {
+                  bgcolor: 'rgba(0, 0, 0, 0.04)',
+                  color: 'primary.main',
+                  fontWeight: 600,
+                  '&::before': {
+                    content: '""',
+                    position: 'absolute',
+                    left: 0,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    height: 20,
+                    width: 3,
+                    bgcolor: 'primary.main',
+                    borderRadius: '0 2px 2px 0',
+                  },
+                  '&:hover': {
+                    bgcolor: 'rgba(0, 0, 0, 0.04)',
+                  },
+                },
+              }}
+            >
+              <ListItemIcon sx={{ minWidth: 40, color: 'inherit', opacity: 0.8 }}>
+                {item.icon}
+              </ListItemIcon>
+              <ListItemText primary={item.label} />
+            </ListItemButton>
+          </ListItem>
+        ))}
+
+        {/* AI工具分组 */}
+        {toolPages.length > 0 && (
+          <>
+            <Divider sx={{ my: 2 }} />
+            <Box sx={{ px: 2, mb: 1 }}>
+              <Typography variant="caption" color="text.secondary" fontWeight={600}>
+                AI 工具
+              </Typography>
+            </Box>
+            {toolPages.map((page) => (
+              <ListItem key={page.id} disablePadding sx={{ mb: 0.5 }}>
+                <ListItemButton
+                  selected={currentPath === `/tool/${page.id}`}
+                  onClick={() => handleNavigation(`/tool/${page.id}`)}
+                  sx={{
+                    borderRadius: 1,
+                    position: 'relative',
+                    transition: 'all 0.3s',
+                    color: 'text.secondary',
+                    fontWeight: 500,
+                    '&:hover': {
+                      bgcolor: 'rgba(0, 0, 0, 0.04)',
+                      color: 'primary.main',
+                    },
+                    '&.Mui-selected': {
+                      bgcolor: 'rgba(0, 0, 0, 0.04)',
+                      color: 'primary.main',
+                      fontWeight: 600,
+                      '&::before': {
+                        content: '""',
+                        position: 'absolute',
+                        left: 0,
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        height: 20,
+                        width: 3,
+                        bgcolor: 'primary.main',
+                        borderRadius: '0 2px 2px 0',
+                      },
+                      '&:hover': {
+                        bgcolor: 'rgba(0, 0, 0, 0.04)',
+                      },
+                    },
+                  }}
+                >
+                  <ListItemIcon sx={{ minWidth: 40, color: 'inherit', opacity: 0.8 }}>
+                    <Build />
+                  </ListItemIcon>
+                  <ListItemText primary={page.name} />
+                </ListItemButton>
+              </ListItem>
+            ))}
+          </>
+        )}
+
+        {/* 管理分组 */}
+        <Divider sx={{ my: 2 }} />
+        <Box sx={{ px: 2, mb: 1 }}>
+          <Typography variant="caption" color="text.secondary" fontWeight={600}>
+            管理
+          </Typography>
+        </Box>
+        {manageItems.map((item) => (
           <ListItem key={item.path} disablePadding sx={{ mb: 0.5 }}>
             <ListItemButton
               selected={currentPath === item.path}

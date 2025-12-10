@@ -75,3 +75,61 @@ export async function sendRecursiveNodeMessageStream(
     tempModel: tempModel || null,
   });
 }
+
+/**
+ * 直接发送消息（非流式，不依赖角色/会话系统）
+ *
+ * @param providerId AI 供应商 ID
+ * @param model 模型名称
+ * @param systemPrompt 系统提示词
+ * @param userMessage 用户消息
+ * @param temperature 温度参数（可选）
+ * @param maxTokens 最大token数（可选）
+ * @returns AI 的回复内容
+ */
+export async function sendDirectMessage(
+  providerId: number,
+  model: string,
+  systemPrompt: string,
+  userMessage: string,
+  temperature?: number,
+  maxTokens?: number
+): Promise<string> {
+  return invoke<string>('send_direct_message', {
+    providerId,
+    model,
+    systemPrompt,
+    userMessage,
+    temperature: temperature ?? null,
+    maxTokens: maxTokens ?? null,
+  });
+}
+
+/**
+ * 直接发送消息（流式，不依赖角色/会话系统）
+ * 通过事件监听获取流式响应和完成通知
+ *
+ * @param providerId AI 供应商 ID
+ * @param model 模型名称
+ * @param systemPrompt 系统提示词
+ * @param userMessage 用户消息
+ * @param temperature 温度参数（可选）
+ * @param maxTokens 最大token数（可选）
+ */
+export async function sendDirectMessageStream(
+  providerId: number,
+  model: string,
+  systemPrompt: string,
+  userMessage: string,
+  temperature?: number,
+  maxTokens?: number
+): Promise<void> {
+  return invoke('send_direct_message_stream', {
+    providerId,
+    model,
+    systemPrompt,
+    userMessage,
+    temperature: temperature ?? null,
+    maxTokens: maxTokens ?? null,
+  });
+}
