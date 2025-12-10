@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { Box, Typography, Paper, Switch, Slider, TextField, Button, IconButton, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { Box, Typography, Paper, Switch, Slider, TextField, Button, IconButton, ToggleButton, ToggleButtonGroup, MenuItem } from '@mui/material';
 import { Clear as ClearIcon } from '@mui/icons-material';
-import { useTheme } from '@/ui_system/modules/theme_module';
+import { useTheme, DEFAULT_COLOR_PRESET } from '@/ui_system/modules/theme_module';
+import type { ThemeMode, ColorPreset } from '@/ui_system/modules/theme_module';
 import { useLocalStorage } from '@/ui_system/hooks';
 import { invoke } from '@tauri-apps/api/core';
 import type { RootState } from '@/ui_system/modules/store_module';
@@ -36,9 +37,63 @@ const ORDERED_ACTIONS = [
   'viewport_zoom_out',
 ];
 
+type PresetForm = {
+  id: string;
+  name: string;
+  mode: ThemeMode;
+  primaryLight: string;
+  primaryMain: string;
+  primaryDark: string;
+  secondaryLight: string;
+  secondaryMain: string;
+  secondaryDark: string;
+  backgroundDefault: string;
+  backgroundPaper: string;
+  divider: string;
+};
+
+const presetToForm = (preset: ColorPreset): PresetForm => ({
+  id: preset.id,
+  name: preset.name,
+  mode: preset.mode,
+  primaryLight: preset.palette.primary['300'] || '#34495e',
+  primaryMain: preset.palette.primary['500'] || '#2c3e50',
+  primaryDark: preset.palette.primary['700'] || '#1c2833',
+  secondaryLight: preset.palette.secondary['300'] || '#9b59b6',
+  secondaryMain: preset.palette.secondary['500'] || '#8e44ad',
+  secondaryDark: preset.palette.secondary['700'] || '#6c3483',
+  backgroundDefault: preset.palette.background?.default || '#f8f9fa',
+  backgroundPaper: preset.palette.background?.paper || '#ffffff',
+  divider: preset.palette.divider || '#eceff1',
+});
+
+const formToPreset = (form: PresetForm): ColorPreset => ({
+  id: form.id,
+  name: form.name || '未命名预设',
+  mode: form.mode,
+  palette: {
+    primary: {
+      '300': form.primaryLight,
+      '500': form.primaryMain,
+      '700': form.primaryDark,
+    },
+    secondary: {
+      '300': form.secondaryLight,
+      '500': form.secondaryMain,
+      '700': form.secondaryDark,
+    },
+    background: {
+      default: form.backgroundDefault,
+      paper: form.backgroundPaper,
+    },
+    divider: form.divider,
+  },
+});
+
 export function SettingsPage() {
-  const { mode, toggleTheme } = useTheme();
+  const { mode, toggleTheme, presets, activePreset, setActivePreset, upsertPreset, deletePreset } = useTheme();
   const [fontSize, setFontSize] = useLocalStorage<number>('chatFontSize', 16);
+  const [presetForm, setPresetForm] = useState<PresetForm>(() => presetToForm(activePreset));
 
   const dispatch = useDispatch();
   const shortcuts = useSelector((state: RootState) => state.keyboardShortcuts.shortcuts);
@@ -52,6 +107,10 @@ export function SettingsPage() {
     loadKeyboardShortcuts();
   }, []);
 
+  useEffect(() => {
+    setPresetForm(presetToForm(activePreset));
+  }, [activePreset]);
+
   const loadKeyboardShortcuts = async () => {
     try {
       const data = await invoke<KeyboardShortcut[]>('get_all_keyboard_shortcuts');
@@ -59,6 +118,25 @@ export function SettingsPage() {
     } catch (error) {
       console.error('Failed to load keyboard shortcuts:', error);
     }
+  };
+
+  const updatePresetField = <K extends keyof PresetForm>(key: K, value: PresetForm[K]) => {
+    setPresetForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const handleSavePreset = () => {
+    const prepared = formToPreset(presetForm);
+    upsertPreset(prepared);
+  };
+
+  const handleSaveAsNewPreset = () => {
+    const newId = (crypto as any)?.randomUUID ? (crypto as any).randomUUID() : `preset-${Date.now()}`;
+    const prepared = formToPreset({ ...presetForm, id: newId, name: `${presetForm.name || '预设'} 副本` });
+    upsertPreset(prepared);
+  };
+
+  const handleDeletePreset = () => {
+    deletePreset(activePreset.id);
   };
 
   // 开始捕获快捷键
@@ -190,6 +268,154 @@ export function SettingsPage() {
               checked={mode === 'dark'}
               onChange={toggleTheme}
             />
+          </Box>
+        </Box>
+
+        <Box sx={{ mt: 4 }}>
+          <Typography variant="h6" gutterBottom>
+            色彩预设
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            自定义 Material 色阶（主色/次色/背景），支持保存并在预设间切换。
+          </Typography>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 2 }}>
+            <TextField
+              select
+              label="当前预设"
+              size="small"
+              value={activePreset.id}
+              onChange={(e) => setActivePreset(e.target.value)}
+              sx={{ minWidth: 220 }}
+            >
+              {presets.map((preset) => (
+                <MenuItem key={preset.id} value={preset.id}>
+                  {preset.name}
+                </MenuItem>
+              ))}
+            </TextField>
+            <Button variant="outlined" size="small" onClick={() => setPresetForm(presetToForm(activePreset))}>
+              同步当前预设
+            </Button>
+            <Button
+              variant="outlined"
+              size="small"
+              color="error"
+              disabled={activePreset.id === DEFAULT_COLOR_PRESET.id}
+              onClick={handleDeletePreset}
+            >
+              删除当前预设
+            </Button>
+          </Box>
+
+          <Box
+            sx={{
+              mt: 2,
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' },
+            }}
+          >
+            <TextField
+              label="预设名称"
+              size="small"
+              value={presetForm.name}
+              onChange={(e) => updatePresetField('name', e.target.value)}
+            />
+            <ToggleButtonGroup
+              value={presetForm.mode}
+              exclusive
+              onChange={(_e, value: ThemeMode) => {
+                if (value) {
+                  updatePresetField('mode', value);
+                }
+              }}
+              size="small"
+              sx={{ height: 40 }}
+            >
+              <ToggleButton value="light">亮色</ToggleButton>
+              <ToggleButton value="dark">暗色</ToggleButton>
+            </ToggleButtonGroup>
+            <TextField
+              label="Primary 300"
+              type="color"
+              size="small"
+              value={presetForm.primaryLight}
+              onChange={(e) => updatePresetField('primaryLight', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Primary 500"
+              type="color"
+              size="small"
+              value={presetForm.primaryMain}
+              onChange={(e) => updatePresetField('primaryMain', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Primary 700"
+              type="color"
+              size="small"
+              value={presetForm.primaryDark}
+              onChange={(e) => updatePresetField('primaryDark', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Secondary 300"
+              type="color"
+              size="small"
+              value={presetForm.secondaryLight}
+              onChange={(e) => updatePresetField('secondaryLight', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Secondary 500"
+              type="color"
+              size="small"
+              value={presetForm.secondaryMain}
+              onChange={(e) => updatePresetField('secondaryMain', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="Secondary 700"
+              type="color"
+              size="small"
+              value={presetForm.secondaryDark}
+              onChange={(e) => updatePresetField('secondaryDark', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="背景 default"
+              type="color"
+              size="small"
+              value={presetForm.backgroundDefault}
+              onChange={(e) => updatePresetField('backgroundDefault', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="背景 paper"
+              type="color"
+              size="small"
+              value={presetForm.backgroundPaper}
+              onChange={(e) => updatePresetField('backgroundPaper', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+            <TextField
+              label="分割线"
+              type="color"
+              size="small"
+              value={presetForm.divider}
+              onChange={(e) => updatePresetField('divider', e.target.value)}
+              InputLabelProps={{ shrink: true }}
+            />
+          </Box>
+
+          <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
+            <Button variant="contained" size="small" onClick={handleSavePreset}>
+              保存并应用
+            </Button>
+            <Button variant="outlined" size="small" onClick={handleSaveAsNewPreset}>
+              另存为新预设
+            </Button>
           </Box>
         </Box>
 

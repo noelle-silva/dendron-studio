@@ -1,5 +1,5 @@
-import { createTheme, Theme } from '@mui/material/styles';
-import type { ThemeMode, ThemeConfig } from './types';
+import { createTheme, Theme, lighten, darken } from '@mui/material/styles';
+import type { ThemeMode, ThemeConfig, ColorPreset, ColorRamp } from './types';
 
 let customConfig: ThemeConfig = {};
 
@@ -7,21 +7,59 @@ export function configureTheme(config: ThemeConfig): void {
   customConfig = config;
 }
 
-export function createAppTheme(mode: ThemeMode): Theme {
-  const primaryColor = '#2c3e50';
-  const accentColor = '#8e44ad';
-  const bgBody = mode === 'light' ? '#f8f9fa' : '#1a1a1a';
-  const bgSurface = mode === 'light' ? '#ffffff' : '#2d2d2d';
-  const borderColor = mode === 'light' ? '#eceff1' : '#404040';
+export const DEFAULT_COLOR_PRESET: ColorPreset = {
+  id: 'default-palette',
+  name: '默认配色',
+  mode: 'light',
+  palette: {
+    primary: {
+      '300': '#34495e',
+      '500': '#2c3e50',
+      '700': '#1c2833',
+    },
+    secondary: {
+      '300': '#9b59b6',
+      '500': '#8e44ad',
+      '700': '#6c3483',
+    },
+    background: {
+      default: '#f8f9fa',
+      paper: '#ffffff',
+    },
+    divider: '#eceff1',
+  },
+};
+
+function pickTone(ramp: ColorRamp, preferred: string[], fallback: string): string {
+  for (const key of preferred) {
+    if (key in ramp && ramp[key]) return ramp[key] as string;
+  }
+  return fallback;
+}
+
+export function createAppTheme(mode: ThemeMode, preset: ColorPreset = DEFAULT_COLOR_PRESET): Theme {
+  const bgBody = preset.palette.background?.default ?? (mode === 'light' ? '#f8f9fa' : '#1a1a1a');
+  const bgSurface = preset.palette.background?.paper ?? (mode === 'light' ? '#ffffff' : '#2d2d2d');
+  const borderColor = preset.palette.divider ?? (mode === 'light' ? '#eceff1' : '#404040');
+  const primaryMain = pickTone(preset.palette.primary, ['500', '600', '400', '700', '300'], '#2c3e50');
+  const secondaryMain = pickTone(preset.palette.secondary, ['500', '600', '400', '700', '300'], '#8e44ad');
+  const primaryLight = preset.palette.primary['300'] ?? lighten(primaryMain, 0.16);
+  const primaryDark = preset.palette.primary['700'] ?? darken(primaryMain, 0.24);
+  const secondaryLight = preset.palette.secondary['300'] ?? lighten(secondaryMain, 0.16);
+  const secondaryDark = preset.palette.secondary['700'] ?? darken(secondaryMain, 0.24);
 
   return createTheme({
     palette: {
       mode,
       primary: {
-        main: primaryColor,
+        main: primaryMain,
+        light: primaryLight,
+        dark: primaryDark,
       },
       secondary: {
-        main: accentColor,
+        main: secondaryMain,
+        light: secondaryLight,
+        dark: secondaryDark,
       },
       background: {
         default: bgBody,
