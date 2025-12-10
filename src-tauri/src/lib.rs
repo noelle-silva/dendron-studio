@@ -116,6 +116,15 @@ pub fn run() {
             persistence_system::tauri_bridge::create_tool_page,
             persistence_system::tauri_bridge::update_tool_page,
             persistence_system::tauri_bridge::delete_tool_page,
+            // 文章与批注管理
+            persistence_system::tauri_bridge::create_article,
+            persistence_system::tauri_bridge::get_articles,
+            persistence_system::tauri_bridge::get_article,
+            persistence_system::tauri_bridge::update_article,
+            persistence_system::tauri_bridge::delete_article,
+            persistence_system::tauri_bridge::create_annotation,
+            persistence_system::tauri_bridge::get_annotations,
+            persistence_system::tauri_bridge::delete_annotation,
             // request_system 的 Commands
             request_system::tauri_bridge::send_chat_message,
             request_system::tauri_bridge::send_chat_message_stream,

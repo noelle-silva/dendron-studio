@@ -12,6 +12,7 @@ import { RecursiveChatPage } from '@/pages/RecursiveChatPage';
 import { AIToolPage } from '@/pages/AIToolPage';
 import { TemplateManagePage } from '@/pages/TemplateManagePage';
 import { ToolPagesManagePage } from '@/pages/ToolPagesManagePage';
+import { ArticlePage } from '@/pages/ArticlePage';
 import chatReducer from '@/store/chatSlice';
 import recursiveChatReducer from '@/store/recursiveChatSlice';
 import keyboardShortcutsReducer from '@/store/keyboardShortcutsSlice';
@@ -32,6 +33,7 @@ registerRoutes([
   { path: '/tool-pages', component: ToolPagesManagePage, title: '工具页面管理' },
   { path: '/tool/:toolPageId', component: AIToolPage, title: 'AI 工具' },
   { path: '/settings', component: SettingsPage, title: '设置' },
+  { path: '/articles', component: ArticlePage, title: '文章批注' },
 ]);
 
 function App() {

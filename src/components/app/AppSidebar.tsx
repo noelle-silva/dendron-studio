@@ -1,5 +1,5 @@
 import { Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, Typography, Box } from '@mui/material';
-import { Home, Settings, CloudQueue, Person, Chat, AccountTree, Build, TextSnippet, Dashboard } from '@mui/icons-material';
+import { Home, Settings, CloudQueue, Person, Chat, AccountTree, Build, TextSnippet, Dashboard, Description } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
 import { navigateTo, getCurrentRoute } from '@/ui_system/modules/router_module';
 import { toolPageClient } from '@/ui_system/modules/persistence_client';
@@ -19,6 +19,7 @@ const menuItems: MenuItem[] = [
   { path: '/recursive-chat', label: '递归聊天', icon: <AccountTree /> },
   { path: '/providers', label: 'AI 供应商', icon: <CloudQueue /> },
   { path: '/roles', label: 'AI 角色', icon: <Person /> },
+  { path: '/articles', label: '文章批注', icon: <Description /> },
   { path: '/settings', label: '设置', icon: <Settings /> },
 ];
 

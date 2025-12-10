@@ -5,6 +5,8 @@ export * as aiChat from './aiChat';
 export * as imageClient from './imageClient';
 export { templateClient } from './templateClient';
 export { toolPageClient } from './toolPageClient';
+export { articleClient } from './articleClient';
 export type { Provider, ProviderData, Role, RoleData } from './types';
 export type { Conversation, Message, CreateConversationParams, SendMessageParams, MessageCompletePayload } from './chatTypes';
 export type { Template, TemplateData, ToolPage, ToolPageData } from './aiToolTypes';
+export type { Article, ArticleData, Annotation, AnnotationData } from './articleTypes';

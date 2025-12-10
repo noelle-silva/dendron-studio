@@ -5,8 +5,8 @@ use tauri::command;
 use base64::Engine as _;
 use crate::persistence_system::{
     error_handler::PersistenceError,
-    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode, KeyboardShortcut},
-    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager, keyboard_shortcuts_manager,
+    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode, KeyboardShortcut, Article, Annotation},
+    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager, keyboard_shortcuts_manager, article_manager,
 };
 
 // ============= 基础数据库接口 =============
@@ -643,5 +643,84 @@ pub fn delete_tool_page(id: i64) -> Result<usize, String> {
         .map_err(|e| e.to_string())?;
 
     query_executor::execute_update(&sql, &[json!(id)])
+        .map_err(|e| e.to_string())
+}
+
+// ============= 文章与批注管理接口 =============
+
+/// 创建文章
+#[command]
+pub fn create_article(
+    title: String,
+    content: String,
+) -> Result<i64, String> {
+    article_manager::create_article(title, content)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取文章列表
+#[command]
+pub fn get_articles() -> Result<Vec<Article>, String> {
+    article_manager::get_articles()
+        .map_err(|e| e.to_string())
+}
+
+/// 获取单篇文章
+#[command]
+pub fn get_article(id: i64) -> Result<Article, String> {
+    article_manager::get_article(id)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新文章
+#[command]
+pub fn update_article(
+    id: i64,
+    title: Option<String>,
+    content: Option<String>,
+) -> Result<(), String> {
+    article_manager::update_article(id, title, content)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除文章
+#[command]
+pub fn delete_article(id: i64) -> Result<(), String> {
+    article_manager::delete_article(id)
+        .map_err(|e| e.to_string())
+}
+
+/// 创建批注
+#[command]
+pub fn create_annotation(
+    article_id: i64,
+    selection_text: String,
+    selection_start: i64,
+    selection_end: i64,
+    question: String,
+    answer: String,
+) -> Result<i64, String> {
+    article_manager::create_annotation(
+        article_id,
+        selection_text,
+        selection_start,
+        selection_end,
+        question,
+        answer,
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// 获取文章的批注列表
+#[command]
+pub fn get_annotations(article_id: i64) -> Result<Vec<Annotation>, String> {
+    article_manager::get_annotations(article_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除批注
+#[command]
+pub fn delete_annotation(id: i64) -> Result<(), String> {
+    article_manager::delete_annotation(id)
         .map_err(|e| e.to_string())
 }

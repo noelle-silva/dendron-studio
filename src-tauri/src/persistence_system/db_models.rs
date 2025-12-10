@@ -147,6 +147,30 @@ pub struct Message {
     pub created_at: i64,
 }
 
+// ============= 文章与批注数据模型 =============
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Article {
+    pub id: Option<i64>,
+    pub title: String,
+    pub content: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Annotation {
+    pub id: Option<i64>,
+    pub article_id: i64,
+    pub selection_text: String,
+    pub selection_start: i64,
+    pub selection_end: i64,
+    pub question: String,
+    pub answer: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
 // ============= 递归聊天数据模型 =============
 
 // 递归聊天会话

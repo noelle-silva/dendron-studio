@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 14;
+const CURRENT_VERSION: i64 = 15;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -68,6 +68,7 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         12 => apply_migration_v12(conn)?,
         13 => apply_migration_v13(conn)?,
         14 => apply_migration_v14(conn)?,
+        15 => apply_migration_v15(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -673,6 +674,56 @@ fn apply_migration_v14(conn: &rusqlite::Connection) -> Result<(), PersistenceErr
 
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_tool_pages_name ON tool_pages(name)",
+        [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 15 迁移：创建文章与批注表
+fn apply_migration_v15(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 文章表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS articles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    // 批注表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS annotations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            article_id INTEGER NOT NULL,
+            selection_text TEXT NOT NULL,
+            selection_start INTEGER NOT NULL,
+            selection_end INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+        )",
+        [],
+    )?;
+
+    // 索引
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_articles_updated ON articles(updated_at)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_annotations_article ON annotations(article_id)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_annotations_updated ON annotations(updated_at)",
         [],
     )?;
 
