@@ -52,6 +52,7 @@ interface TextSelection {
 
 const DEFAULT_SYSTEM_PROMPT = ''; // 默认为空
 const ANSWER_SEPARATOR = '\n\n=== 答案与解析 ===\n\n'; // 题目和答案的分隔符
+const OPTIONS_SEPARATOR = '\n\n=== 选项 ===\n\n'; // 题目和选项的分隔符
 
 export function QuestionPage() {
   const { toast } = useNotification();
@@ -88,15 +89,32 @@ export function QuestionPage() {
   const [annotationToDelete, setAnnotationToDelete] = useState<QuestionAnnotation | null>(null);
   const [detailMenuAnchor, setDetailMenuAnchor] = useState<null | HTMLElement>(null);
 
-  const contentRef = useRef<HTMLTextAreaElement | null>(null);
+  const contentInputRef = useRef<HTMLTextAreaElement | null>(null);
+  const contentPreviewRef = useRef<HTMLDivElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const optionsRef = useRef<HTMLDivElement | null>(null);
 
-  // 合并题目和答案用于批注系统
+  // 合并题目、选项和答案用于批注系统
   const fullContent = useMemo(() => {
+    if (options.length > 0) {
+      const optionsText = options.join('\n');
+      return content + OPTIONS_SEPARATOR + optionsText + ANSWER_SEPARATOR + answer;
+    }
     return content + ANSWER_SEPARATOR + answer;
-  }, [content, answer]);
+  }, [content, options, answer]);
 
-  const contentLength = content.length + ANSWER_SEPARATOR.length;
+  // 计算各部分在fullContent中的偏移量
+  const optionsOffsetBase = useMemo(() => {
+    return content.length + OPTIONS_SEPARATOR.length;
+  }, [content]);
+
+  const answerOffsetBase = useMemo(() => {
+    if (options.length > 0) {
+      const optionsText = options.join('\n');
+      return content.length + OPTIONS_SEPARATOR.length + optionsText.length + ANSWER_SEPARATOR.length;
+    }
+    return content.length + ANSWER_SEPARATOR.length;
+  }, [content, options]);
 
   useEffect(() => {
     loadTemplates();
@@ -343,20 +361,25 @@ export function QuestionPage() {
 
     const range = sel.getRangeAt(0);
 
-    // 判断选择在题目部分还是答案部分
+    // 判断选择在题目部分、选项部分还是答案部分
     let container: HTMLElement | null = null;
     let offsetBase = 0;
     let sourceText = '';
 
-    if (contentRef.current?.contains(range.commonAncestorContainer)) {
+    if (contentPreviewRef.current?.contains(range.commonAncestorContainer)) {
       // 选择在题目部分
-      container = contentRef.current;
+      container = contentPreviewRef.current;
       offsetBase = 0;
       sourceText = content;
+    } else if (optionsRef.current?.contains(range.commonAncestorContainer)) {
+      // 选择在选项部分
+      container = optionsRef.current;
+      offsetBase = optionsOffsetBase;
+      sourceText = options.join('\n');
     } else if (previewRef.current?.contains(range.commonAncestorContainer)) {
       // 选择在答案部分
       container = previewRef.current;
-      offsetBase = contentLength; // 答案部分的偏移量需要加上题目长度和分隔符长度
+      offsetBase = answerOffsetBase;
       sourceText = answer;
     } else {
       return null;
@@ -617,9 +640,9 @@ export function QuestionPage() {
       return <Typography color="text.secondary">暂无答案</Typography>;
     }
 
-    // 筛选答案部分的批注（偏移量 >= contentLength）
+    // 筛选答案部分的批注（偏移量 >= answerOffsetBase）
     const answerAnnotations = annotations.filter(
-      (ann) => ann.selection_start >= contentLength
+      (ann) => ann.selection_start >= answerOffsetBase
     );
 
     if (answerAnnotations.length === 0) {
@@ -633,8 +656,8 @@ export function QuestionPage() {
     const boundaries = new Set<number>([0, answer.length]);
     answerAnnotations.forEach((ann) => {
       // 将批注偏移量转换为相对于 answer 的偏移量
-      const relStart = ann.selection_start - contentLength;
-      const relEnd = ann.selection_end - contentLength;
+      const relStart = ann.selection_start - answerOffsetBase;
+      const relEnd = ann.selection_end - answerOffsetBase;
       if (relStart >= 0 && relStart < answer.length) {
         boundaries.add(relStart);
       }
@@ -651,8 +674,8 @@ export function QuestionPage() {
       const segmentText = answer.slice(start, end);
 
       const covering = answerAnnotations.filter((a) => {
-        const relStart = a.selection_start - contentLength;
-        const relEnd = a.selection_end - contentLength;
+        const relStart = a.selection_start - answerOffsetBase;
+        const relEnd = a.selection_end - answerOffsetBase;
         return start < relEnd && end > relStart;
       });
 
@@ -692,7 +715,92 @@ export function QuestionPage() {
     }
 
     return <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{parts}</div>;
-  }, [answer, annotations, contentLength]);
+  }, [answer, annotations, answerOffsetBase]);
+
+  // 渲染选项内容（包含选项的批注）
+  const renderedOptions = useMemo(() => {
+    if (options.length === 0) {
+      return null;
+    }
+
+    const optionsText = options.join('\n');
+
+    // 筛选选项部分的批注（optionsOffsetBase <= ann.selection_start < answerOffsetBase）
+    const optionsAnnotations = annotations.filter(
+      (ann) => ann.selection_start >= optionsOffsetBase && ann.selection_start < answerOffsetBase
+    );
+
+    if (optionsAnnotations.length === 0) {
+      return options.map((option, index) => (
+        <Typography key={index} sx={{ mb: 0.5 }}>
+          {option}
+        </Typography>
+      ));
+    }
+
+    const boundaries = new Set<number>([0, optionsText.length]);
+    optionsAnnotations.forEach((ann) => {
+      // 将批注偏移量转换为相对于 optionsText 的偏移量
+      const relStart = ann.selection_start - optionsOffsetBase;
+      const relEnd = ann.selection_end - optionsOffsetBase;
+      if (relStart >= 0 && relStart < optionsText.length) {
+        boundaries.add(relStart);
+      }
+      if (relEnd >= 0 && relEnd <= optionsText.length) {
+        boundaries.add(relEnd);
+      }
+    });
+    const points = Array.from(boundaries).sort((a, b) => a - b);
+
+    const parts: React.ReactNode[] = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const start = points[i];
+      const end = points[i + 1];
+      const segmentText = optionsText.slice(start, end);
+
+      const covering = optionsAnnotations.filter((a) => {
+        const relStart = a.selection_start - optionsOffsetBase;
+        const relEnd = a.selection_end - optionsOffsetBase;
+        return start < relEnd && end > relStart;
+      });
+
+      if (covering.length === 0) {
+        parts.push(<span key={i}>{segmentText}</span>);
+      } else {
+        const shadows = covering
+          .map((c, idx) => `0 0 0 ${1 + idx}px ${colors[(c as any).__idx % colors.length]}`)
+          .join(', ');
+
+        parts.push(
+          <Box
+            component="span"
+            key={i}
+            sx={{
+              backgroundColor: colors[(covering[0] as any).__idx % colors.length],
+              boxShadow: shadows,
+              borderRadius: '4px',
+              position: 'relative',
+              cursor: 'pointer',
+            }}
+          >
+            <span>{segmentText}</span>
+            {covering.map((c) => (
+              <IconButton
+                key={c.id}
+                size="small"
+                onClick={() => setDetailAnnotation(c)}
+                sx={{ ml: 0.5, verticalAlign: 'middle' }}
+              >
+                <InfoOutlined fontSize="small" />
+              </IconButton>
+            ))}
+          </Box>
+        );
+      }
+    }
+
+    return <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{parts}</div>;
+  }, [options, annotations, optionsOffsetBase, answerOffsetBase]);
 
   if (!question || !bank) {
     return (
@@ -760,7 +868,7 @@ export function QuestionPage() {
                   multiline
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
-                  inputRef={contentRef}
+                  inputRef={contentInputRef}
                   sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
                 />
               </Box>
@@ -837,7 +945,7 @@ export function QuestionPage() {
               <Box sx={{ mb: 2 }}>
                 <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>题干：</Typography>
                 <Paper
-                  ref={contentRef}
+                  ref={contentPreviewRef}
                   onContextMenu={handlePreviewContextMenu}
                   sx={{ p: 3, userSelect: 'text' }}
                 >
@@ -849,12 +957,12 @@ export function QuestionPage() {
               {options.length > 0 && (
                 <Box sx={{ mb: 2 }}>
                   <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>选项：</Typography>
-                  <Paper sx={{ p: 3 }}>
-                    {options.map((option, index) => (
-                      <Typography key={index} sx={{ mb: 0.5 }}>
-                        {option}
-                      </Typography>
-                    ))}
+                  <Paper
+                    ref={optionsRef}
+                    onContextMenu={handlePreviewContextMenu}
+                    sx={{ p: 3, userSelect: 'text' }}
+                  >
+                    {renderedOptions}
                   </Paper>
                 </Box>
               )}
