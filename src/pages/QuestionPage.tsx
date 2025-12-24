@@ -54,7 +54,8 @@ export function QuestionPage() {
   const [content, setContent] = useState('');
   const [answer, setAnswer] = useState('');
   const [annotations, setAnnotations] = useState<QuestionAnnotation[]>([]);
-  const [isEditing, setIsEditing] = useState(false);
+  const [isEditingQuestion, setIsEditingQuestion] = useState(false);
+  const [isEditingAnswer, setIsEditingAnswer] = useState(false);
 
   const [templates, setTemplates] = useState<Template[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
@@ -100,21 +101,14 @@ export function QuestionPage() {
       const data = await questionBankClient.getQuestion(id);
       setQuestion(data);
 
-      // 解析 metadata 分离题目和答案
+      // 直接使用 content，不做拼接
       let questionContent = data.content;
       let answerContent = '';
 
+      // 从 metadata 提取答案
       if (data.metadata) {
         try {
           const meta = JSON.parse(data.metadata);
-
-          // 构建题目内容（题干+选项）
-          questionContent = data.content;
-          if (meta.options && Array.isArray(meta.options)) {
-            questionContent += '\n\n' + meta.options.join('\n');
-          }
-
-          // 提取答案
           if (meta.answer) {
             answerContent = meta.answer;
           }
@@ -177,25 +171,60 @@ export function QuestionPage() {
     }
   }
 
-  async function handleSave() {
+  async function handleSaveQuestion() {
     if (!question) return;
 
     try {
       await questionBankClient.updateQuestion(question.id, { content });
-      setIsEditing(false);
+      setIsEditingQuestion(false);
       await loadQuestion(question.id);
-      alert('保存成功');
+      alert('题目保存成功');
     } catch (error) {
-      console.error('保存失败:', error);
-      alert('保存失败');
+      console.error('保存题目失败:', error);
+      alert('保存题目失败');
     }
   }
 
-  function handleCancelEdit() {
+  function handleCancelEditQuestion() {
     if (question) {
       loadQuestion(question.id);
     }
-    setIsEditing(false);
+    setIsEditingQuestion(false);
+  }
+
+  async function handleSaveAnswer() {
+    if (!question) return;
+
+    try {
+      // 更新 metadata，把 answer 存进去
+      let metadata = {};
+      if (question.metadata) {
+        try {
+          metadata = JSON.parse(question.metadata);
+        } catch (e) {
+          console.error('解析 metadata 失败:', e);
+        }
+      }
+
+      metadata = { ...metadata, answer };
+
+      await questionBankClient.updateQuestion(question.id, {
+        metadata: JSON.stringify(metadata)
+      });
+      setIsEditingAnswer(false);
+      await loadQuestion(question.id);
+      alert('答案保存成功');
+    } catch (error) {
+      console.error('保存答案失败:', error);
+      alert('保存答案失败');
+    }
+  }
+
+  function handleCancelEditAnswer() {
+    if (question) {
+      loadQuestion(question.id);
+    }
+    setIsEditingAnswer(false);
   }
 
   // 文本选择逻辑
@@ -407,20 +436,6 @@ export function QuestionPage() {
 
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Typography variant="h6">题目学习</Typography>
-          {!isEditing ? (
-            <Button startIcon={<Edit />} onClick={() => setIsEditing(true)}>
-              编辑
-            </Button>
-          ) : (
-            <Box>
-              <Button startIcon={<Save />} onClick={handleSave} sx={{ mr: 1 }}>
-                保存
-              </Button>
-              <Button startIcon={<Cancel />} onClick={handleCancelEdit}>
-                取消
-              </Button>
-            </Box>
-          )}
         </Box>
       </Box>
 
@@ -430,8 +445,24 @@ export function QuestionPage() {
         <Box sx={{ flex: 1, overflow: 'auto', p: 3 }}>
           {/* 题目区域 */}
           <Box sx={{ mb: 4 }}>
-            <Typography variant="h6" sx={{ mb: 2 }}>题目</Typography>
-            {isEditing ? (
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="h6">题目</Typography>
+              {!isEditingQuestion ? (
+                <Button size="small" startIcon={<Edit />} onClick={() => setIsEditingQuestion(true)}>
+                  编辑
+                </Button>
+              ) : (
+                <Box>
+                  <Button size="small" startIcon={<Save />} onClick={handleSaveQuestion} sx={{ mr: 1 }}>
+                    保存
+                  </Button>
+                  <Button size="small" startIcon={<Cancel />} onClick={handleCancelEditQuestion}>
+                    取消
+                  </Button>
+                </Box>
+              )}
+            </Box>
+            {isEditingQuestion ? (
               <TextField
                 fullWidth
                 multiline
@@ -453,14 +484,42 @@ export function QuestionPage() {
 
           {/* 答案区域 */}
           <Box>
-            <Typography variant="h6" sx={{ mb: 2, color: 'primary.main' }}>答案与解析</Typography>
-            <Paper sx={{ p: 3, bgcolor: 'background.default' }}>
-              {answer ? (
-                <MessageContent content={answer} />
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+              <Typography variant="h6" sx={{ color: 'primary.main' }}>答案与解析</Typography>
+              {!isEditingAnswer ? (
+                <Button size="small" startIcon={<Edit />} onClick={() => setIsEditingAnswer(true)}>
+                  编辑
+                </Button>
               ) : (
-                <Typography color="text.secondary">暂无答案</Typography>
+                <Box>
+                  <Button size="small" startIcon={<Save />} onClick={handleSaveAnswer} sx={{ mr: 1 }}>
+                    保存
+                  </Button>
+                  <Button size="small" startIcon={<Cancel />} onClick={handleCancelEditAnswer}>
+                    取消
+                  </Button>
+                </Box>
               )}
-            </Paper>
+            </Box>
+            {isEditingAnswer ? (
+              <TextField
+                fullWidth
+                multiline
+                rows={8}
+                value={answer}
+                onChange={(e) => setAnswer(e.target.value)}
+                placeholder="输入答案与解析"
+                sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
+              />
+            ) : (
+              <Paper sx={{ p: 3, bgcolor: 'background.default' }}>
+                {answer ? (
+                  <MessageContent content={answer} />
+                ) : (
+                  <Typography color="text.secondary">暂无答案</Typography>
+                )}
+              </Paper>
+            )}
           </Box>
         </Box>
 
