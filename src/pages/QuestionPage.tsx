@@ -46,6 +46,7 @@ interface TextSelection {
 }
 
 const DEFAULT_SYSTEM_PROMPT = '你是一名题目学习助手。请结合提供的题目内容和用户选中的片段，回答用户的问题，帮助理解题目。';
+const ANSWER_SEPARATOR = '\n\n=== 答案与解析 ===\n\n'; // 题目和答案的分隔符
 
 export function QuestionPage() {
   const { questionId } = useParams<{ questionId: string }>();
@@ -77,6 +78,13 @@ export function QuestionPage() {
 
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
+
+  // 合并题目和答案用于批注系统
+  const fullContent = useMemo(() => {
+    return content + ANSWER_SEPARATOR + answer;
+  }, [content, answer]);
+
+  const contentLength = content.length + ANSWER_SEPARATOR.length;
 
   useEffect(() => {
     loadTemplates();
@@ -227,7 +235,7 @@ export function QuestionPage() {
     setIsEditingAnswer(false);
   }
 
-  // 文本选择逻辑
+  // 文本选择逻辑 - 统一处理题目和答案
   function getSelectionFromPreview(event: React.MouseEvent<HTMLDivElement>): TextSelection | null {
     if (!previewRef.current) return null;
     const sel = window.getSelection();
@@ -258,7 +266,7 @@ export function QuestionPage() {
     }
 
     if (start === -1 || end === -1) return null;
-    return { text: content.slice(start, end), start, end };
+    return { text: fullContent.slice(start, end), start, end };
   }
 
   function handlePreviewContextMenu(event: React.MouseEvent<HTMLDivElement>) {
@@ -297,9 +305,9 @@ export function QuestionPage() {
       const template = templates.find(t => t.id === dialogTemplateId);
       const systemPrompt = template?.content || DEFAULT_SYSTEM_PROMPT;
 
-      const userMessage = `题目内容：\n${content}\n\n重点片段：\n${activeSelection.text}\n\n问题：\n${questionText}`;
+      const userMessage = `完整内容：\n${fullContent}\n\n重点片段：\n${activeSelection.text}\n\n问题：\n${questionText}`;
 
-      const answer = await sendDirectMessage(
+      const answerText = await sendDirectMessage(
         selectedProviderId,
         selectedModel,
         systemPrompt,
@@ -312,7 +320,7 @@ export function QuestionPage() {
         selection_start: activeSelection.start,
         selection_end: activeSelection.end,
         question: questionText,
-        answer,
+        answer: answerText,
       });
 
       await loadAnnotations(question.id);
@@ -341,23 +349,23 @@ export function QuestionPage() {
     }
   }
 
-  // 批注可视化渲染
+  // 批注可视化渲染 - 渲染完整内容（题目 + 分隔符 + 答案）
   const colors = ['rgba(255, 235, 59, 0.3)', 'rgba(76, 175, 80, 0.3)', 'rgba(33, 150, 243, 0.3)', 'rgba(233, 30, 99, 0.3)'];
 
-  const renderedContent = useMemo(() => {
-    if (!content) {
+  const renderedFullContent = useMemo(() => {
+    if (!fullContent) {
       return <Typography color="text.secondary">暂无内容</Typography>;
     }
 
     if (annotations.length === 0) {
       return (
         <Typography component="div" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-          {content}
+          {fullContent}
         </Typography>
       );
     }
 
-    const boundaries = new Set<number>([0, content.length]);
+    const boundaries = new Set<number>([0, fullContent.length]);
     annotations.forEach((ann) => {
       boundaries.add(ann.selection_start);
       boundaries.add(ann.selection_end);
@@ -368,7 +376,7 @@ export function QuestionPage() {
     for (let i = 0; i < points.length - 1; i++) {
       const start = points[i];
       const end = points[i + 1];
-      const segmentText = content.slice(start, end);
+      const segmentText = fullContent.slice(start, end);
 
       const covering = annotations.filter(
         (a) => start < a.selection_end && end > a.selection_start
@@ -410,7 +418,7 @@ export function QuestionPage() {
     }
 
     return <div>{parts}</div>;
-  }, [content, annotations]);
+  }, [fullContent, annotations]);
 
   if (!question || !bank) {
     return (
@@ -441,86 +449,73 @@ export function QuestionPage() {
 
       {/* 主内容区 */}
       <Box sx={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        {/* 左侧：题目和答案（统一滚动） */}
+        {/* 左侧：题目和答案（统一滚动，统一右键菜单） */}
         <Box sx={{ flex: 1, overflow: 'auto', p: 3 }}>
-          {/* 题目区域 */}
-          <Box sx={{ mb: 4 }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h6">题目</Typography>
-              {!isEditingQuestion ? (
-                <Button size="small" startIcon={<Edit />} onClick={() => setIsEditingQuestion(true)}>
-                  编辑
-                </Button>
-              ) : (
-                <Box>
-                  <Button size="small" startIcon={<Save />} onClick={handleSaveQuestion} sx={{ mr: 1 }}>
-                    保存
-                  </Button>
-                  <Button size="small" startIcon={<Cancel />} onClick={handleCancelEditQuestion}>
-                    取消
-                  </Button>
-                </Box>
-              )}
-            </Box>
-            {isEditingQuestion ? (
-              <TextField
-                fullWidth
-                multiline
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                inputRef={contentRef}
-                sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
-              />
+          {/* 统一编辑按钮 */}
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+            <Typography variant="h6">题目与答案</Typography>
+            {!isEditingQuestion && !isEditingAnswer ? (
+              <Button size="small" startIcon={<Edit />} onClick={() => {
+                setIsEditingQuestion(true);
+                setIsEditingAnswer(true);
+              }}>
+                编辑
+              </Button>
             ) : (
-              <Paper
-                ref={previewRef}
-                onContextMenu={handlePreviewContextMenu}
-                sx={{ p: 3, userSelect: 'text' }}
-              >
-                {renderedContent}
-              </Paper>
+              <Box>
+                <Button size="small" startIcon={<Save />} onClick={async () => {
+                  if (isEditingQuestion) await handleSaveQuestion();
+                  if (isEditingAnswer) await handleSaveAnswer();
+                }} sx={{ mr: 1 }}>
+                  保存
+                </Button>
+                <Button size="small" startIcon={<Cancel />} onClick={() => {
+                  handleCancelEditQuestion();
+                  handleCancelEditAnswer();
+                }}>
+                  取消
+                </Button>
+              </Box>
             )}
           </Box>
 
-          {/* 答案区域 */}
-          <Box>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="h6" sx={{ color: 'primary.main' }}>答案与解析</Typography>
-              {!isEditingAnswer ? (
-                <Button size="small" startIcon={<Edit />} onClick={() => setIsEditingAnswer(true)}>
-                  编辑
-                </Button>
-              ) : (
-                <Box>
-                  <Button size="small" startIcon={<Save />} onClick={handleSaveAnswer} sx={{ mr: 1 }}>
-                    保存
-                  </Button>
-                  <Button size="small" startIcon={<Cancel />} onClick={handleCancelEditAnswer}>
-                    取消
-                  </Button>
-                </Box>
-              )}
+          {/* 编辑模式：分别显示题目和答案编辑框 */}
+          {(isEditingQuestion || isEditingAnswer) ? (
+            <Box>
+              <Box sx={{ mb: 4 }}>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>题目：</Typography>
+                <TextField
+                  fullWidth
+                  multiline
+                  value={content}
+                  onChange={(e) => setContent(e.target.value)}
+                  inputRef={contentRef}
+                  sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
+                />
+              </Box>
+              <Box>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold', color: 'primary.main' }}>答案与解析：</Typography>
+                <TextField
+                  fullWidth
+                  multiline
+                  rows={8}
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder="输入答案与解析"
+                  sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
+                />
+              </Box>
             </Box>
-            {isEditingAnswer ? (
-              <TextField
-                fullWidth
-                multiline
-                rows={8}
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value)}
-                placeholder="输入答案与解析"
-                sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
-              />
-            ) : (
-              <Paper sx={{ p: 3, bgcolor: 'background.default' }}>
-                {answer ? (
-                  <MessageContent content={answer} />
-                ) : (
-                  <Typography color="text.secondary">暂无答案</Typography>
-                )}
-              </Paper>
-            )}
-          </Box>
+          ) : (
+            /* 预览模式：统一显示带批注的完整内容 */
+            <Paper
+              ref={previewRef}
+              onContextMenu={handlePreviewContextMenu}
+              sx={{ p: 3, userSelect: 'text' }}
+            >
+              {renderedFullContent}
+            </Paper>
+          )}
         </Box>
 
         {/* 右侧：批注列表 */}
@@ -654,9 +649,9 @@ export function QuestionPage() {
               <Typography variant="subtitle2" gutterBottom>
                 回答:
               </Typography>
-              <Box sx={{ '& > *': { mb: 0 } }}>
-                <MessageContent content={detailAnnotation.answer} />
-              </Box>
+              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
+                {detailAnnotation.answer}
+              </Typography>
             </>
           )}
         </DialogContent>
