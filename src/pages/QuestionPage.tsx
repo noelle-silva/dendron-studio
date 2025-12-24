@@ -8,6 +8,7 @@ import {
   IconButton,
   List,
   ListItem,
+  ListItemButton,
   ListItemText,
   Menu,
   MenuItem,
@@ -30,6 +31,7 @@ import {
   Cancel,
   Delete,
   InfoOutlined,
+  MoreVert,
 } from '@mui/icons-material';
 import { questionBankClient } from '@/ui_system/modules/persistence_client/questionBankClient';
 import { templateClient, aiConfig } from '@/ui_system/modules/persistence_client';
@@ -75,6 +77,9 @@ export function QuestionPage() {
   const [activeSelection, setActiveSelection] = useState<TextSelection | null>(null);
   const [isSending, setIsSending] = useState(false);
   const [detailAnnotation, setDetailAnnotation] = useState<QuestionAnnotation | null>(null);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [annotationToDelete, setAnnotationToDelete] = useState<QuestionAnnotation | null>(null);
+  const [detailMenuAnchor, setDetailMenuAnchor] = useState<null | HTMLElement>(null);
 
   const contentRef = useRef<HTMLTextAreaElement | null>(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
@@ -392,16 +397,22 @@ export function QuestionPage() {
   }
 
   async function handleDeleteAnnotation(annotation: QuestionAnnotation) {
-    if (!confirm('确定删除此批注吗？')) return;
-
     try {
       await questionBankClient.deleteQuestionAnnotation(annotation.id);
       await loadAnnotations(question!.id);
       setDetailAnnotation(null);
+      setDeleteConfirmOpen(false);
+      setAnnotationToDelete(null);
     } catch (error) {
       console.error('删除失败:', error);
       alert('删除失败');
     }
+  }
+
+  function openDeleteConfirm(annotation: QuestionAnnotation) {
+    setAnnotationToDelete(annotation);
+    setDeleteConfirmOpen(true);
+    setDetailMenuAnchor(null);
   }
 
   // 批注可视化渲染 - 渲染完整内容（题目 + 分隔符 + 答案）
@@ -582,27 +593,30 @@ export function QuestionPage() {
           </Box>
           <List>
             {annotations.map((ann) => (
-              <ListItem key={ann.id} sx={{ borderBottom: '1px solid', borderColor: 'divider' }}>
-                <ListItemText
-                  primary={
-                    <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
-                      "{ann.selection_text}"
-                    </Typography>
-                  }
-                  secondary={
-                    <>
-                      <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
-                        Q: {ann.question}
+              <ListItem
+                key={ann.id}
+                disablePadding
+                sx={{ borderBottom: '1px solid', borderColor: 'divider' }}
+              >
+                <ListItemButton onClick={() => setDetailAnnotation(ann)}>
+                  <ListItemText
+                    primary={
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', mb: 1 }}>
+                        "{ann.selection_text}"
                       </Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        A: {ann.answer.substring(0, 100)}...
-                      </Typography>
-                    </>
-                  }
-                />
-                <IconButton size="small" onClick={() => setDetailAnnotation(ann)}>
-                  <InfoOutlined />
-                </IconButton>
+                    }
+                    secondary={
+                      <>
+                        <Typography variant="body2" color="text.primary" sx={{ mb: 1 }}>
+                          Q: {ann.question}
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          A: {ann.answer.substring(0, 100)}...
+                        </Typography>
+                      </>
+                    }
+                  />
+                </ListItemButton>
               </ListItem>
             ))}
           </List>
@@ -701,7 +715,25 @@ export function QuestionPage() {
 
       {/* 批注详情对话框 */}
       <Dialog open={Boolean(detailAnnotation)} onClose={() => setDetailAnnotation(null)} maxWidth="md" fullWidth>
-        <DialogTitle>批注详情</DialogTitle>
+        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          批注详情
+          <IconButton
+            onClick={(e) => setDetailMenuAnchor(e.currentTarget)}
+            size="small"
+          >
+            <MoreVert />
+          </IconButton>
+        </DialogTitle>
+        <Menu
+          anchorEl={detailMenuAnchor}
+          open={Boolean(detailMenuAnchor)}
+          onClose={() => setDetailMenuAnchor(null)}
+        >
+          <MenuItem onClick={() => detailAnnotation && openDeleteConfirm(detailAnnotation)} sx={{ color: 'error.main' }}>
+            <Delete sx={{ mr: 1 }} fontSize="small" />
+            删除批注
+          </MenuItem>
+        </Menu>
         <DialogContent>
           {detailAnnotation && (
             <>
@@ -729,10 +761,25 @@ export function QuestionPage() {
           )}
         </DialogContent>
         <DialogActions>
-          <Button color="error" startIcon={<Delete />} onClick={() => detailAnnotation && handleDeleteAnnotation(detailAnnotation)}>
+          <Button onClick={() => setDetailAnnotation(null)}>关闭</Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* 删除确认对话框 */}
+      <Dialog open={deleteConfirmOpen} onClose={() => setDeleteConfirmOpen(false)}>
+        <DialogTitle>确认删除</DialogTitle>
+        <DialogContent>
+          <Typography>确定要删除此批注吗？此操作无法撤销。</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setDeleteConfirmOpen(false)}>取消</Button>
+          <Button
+            color="error"
+            variant="contained"
+            onClick={() => annotationToDelete && handleDeleteAnnotation(annotationToDelete)}
+          >
             删除
           </Button>
-          <Button onClick={() => setDetailAnnotation(null)}>关闭</Button>
         </DialogActions>
       </Dialog>
     </Box>
