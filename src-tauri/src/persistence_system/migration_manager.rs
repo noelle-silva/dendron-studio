@@ -4,7 +4,7 @@ use crate::persistence_system::db_connection;
 use crate::persistence_system::error_handler::PersistenceError;
 
 // 当前数据库版本
-const CURRENT_VERSION: i64 = 15;
+const CURRENT_VERSION: i64 = 16;
 
 // 初始化数据库（创建版本表和基础表）
 pub fn initialize_database() -> Result<(), PersistenceError> {
@@ -69,6 +69,7 @@ fn apply_migration(conn: &rusqlite::Connection, version: i64) -> Result<(), Pers
         13 => apply_migration_v13(conn)?,
         14 => apply_migration_v14(conn)?,
         15 => apply_migration_v15(conn)?,
+        16 => apply_migration_v16(conn)?,
         _ => {
             return Err(PersistenceError::MigrationError(
                 format!("Unknown migration version: {}", version)
@@ -724,6 +725,80 @@ fn apply_migration_v15(conn: &rusqlite::Connection) -> Result<(), PersistenceErr
 
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_annotations_updated ON annotations(updated_at)",
+        [],
+    )?;
+
+    Ok(())
+}
+
+// 版本 16 迁移：创建题库、题目与题目批注表
+fn apply_migration_v16(conn: &rusqlite::Connection) -> Result<(), PersistenceError> {
+    // 题库表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS question_banks (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            description TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+        )",
+        [],
+    )?;
+
+    // 题目表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS questions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            bank_id INTEGER NOT NULL,
+            content TEXT NOT NULL,
+            metadata TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY (bank_id) REFERENCES question_banks(id) ON DELETE CASCADE
+        )",
+        [],
+    )?;
+
+    // 题目批注表
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS question_annotations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question_id INTEGER NOT NULL,
+            selection_text TEXT NOT NULL,
+            selection_start INTEGER NOT NULL,
+            selection_end INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            answer TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            FOREIGN KEY (question_id) REFERENCES questions(id) ON DELETE CASCADE
+        )",
+        [],
+    )?;
+
+    // 索引
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_question_banks_updated ON question_banks(updated_at)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_questions_bank ON questions(bank_id)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_questions_updated ON questions(updated_at)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_question_annotations_question ON question_annotations(question_id)",
+        [],
+    )?;
+
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_question_annotations_updated ON question_annotations(updated_at)",
         [],
     )?;
 

@@ -13,6 +13,9 @@ import { AIToolPage } from '@/pages/AIToolPage';
 import { TemplateManagePage } from '@/pages/TemplateManagePage';
 import { ToolPagesManagePage } from '@/pages/ToolPagesManagePage';
 import { ArticlePage } from '@/pages/ArticlePage';
+import { QuestionBankListPage } from '@/pages/QuestionBankListPage';
+import { QuestionBankDetailPage } from '@/pages/QuestionBankDetailPage';
+import { QuestionPage } from '@/pages/QuestionPage';
 import chatReducer from '@/store/chatSlice';
 import recursiveChatReducer from '@/store/recursiveChatSlice';
 import keyboardShortcutsReducer from '@/store/keyboardShortcutsSlice';
@@ -34,6 +37,9 @@ registerRoutes([
   { path: '/tool/:toolPageId', component: AIToolPage, title: 'AI 工具' },
   { path: '/settings', component: SettingsPage, title: '设置' },
   { path: '/articles', component: ArticlePage, title: '文章批注' },
+  { path: '/question-banks', component: QuestionBankListPage, title: '题库管理' },
+  { path: '/question-banks/:bankId', component: QuestionBankDetailPage, title: '题库详情' },
+  { path: '/questions/:questionId', component: QuestionPage, title: '题目学习' },
 ]);
 
 function App() {

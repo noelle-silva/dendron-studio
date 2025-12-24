@@ -5,8 +5,8 @@ use tauri::command;
 use base64::Engine as _;
 use crate::persistence_system::{
     error_handler::PersistenceError,
-    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode, KeyboardShortcut, Article, Annotation},
-    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager, keyboard_shortcuts_manager, article_manager,
+    db_models::{QueryCondition, Protocol, ConversationInfo, Message, RecursiveConversationInfo, RecursiveNode, KeyboardShortcut, Article, Annotation, QuestionBank, Question, QuestionAnnotation},
+    query_builder, query_executor, file_manager, transaction_manager, chat_manager, recursive_chat_manager, keyboard_shortcuts_manager, article_manager, question_bank_manager,
 };
 
 // ============= 基础数据库接口 =============
@@ -722,5 +722,134 @@ pub fn get_annotations(article_id: i64) -> Result<Vec<Annotation>, String> {
 #[command]
 pub fn delete_annotation(id: i64) -> Result<(), String> {
     article_manager::delete_annotation(id)
+        .map_err(|e| e.to_string())
+}
+
+// ============= 题库与题目管理接口 =============
+
+/// 创建题库
+#[command]
+pub fn create_question_bank(
+    title: String,
+    description: Option<String>,
+) -> Result<i64, String> {
+    question_bank_manager::create_question_bank(title, description)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取题库列表
+#[command]
+pub fn get_question_banks() -> Result<Vec<QuestionBank>, String> {
+    question_bank_manager::get_question_banks()
+        .map_err(|e| e.to_string())
+}
+
+/// 获取单个题库
+#[command]
+pub fn get_question_bank(id: i64) -> Result<QuestionBank, String> {
+    question_bank_manager::get_question_bank(id)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新题库
+#[command]
+pub fn update_question_bank(
+    id: i64,
+    title: Option<String>,
+    description: Option<String>,
+) -> Result<(), String> {
+    question_bank_manager::update_question_bank(id, title, description)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除题库
+#[command]
+pub fn delete_question_bank(id: i64) -> Result<(), String> {
+    question_bank_manager::delete_question_bank(id)
+        .map_err(|e| e.to_string())
+}
+
+/// 从 JSON 导入题库
+#[command]
+pub fn import_question_bank_from_json(json_str: String) -> Result<i64, String> {
+    question_bank_manager::import_from_json(json_str)
+        .map_err(|e| e.to_string())
+}
+
+/// 创建题目
+#[command]
+pub fn create_question(
+    bank_id: i64,
+    content: String,
+    metadata: Option<String>,
+) -> Result<i64, String> {
+    question_bank_manager::create_question(bank_id, content, metadata)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取题库下的所有题目
+#[command]
+pub fn get_questions(bank_id: i64) -> Result<Vec<Question>, String> {
+    question_bank_manager::get_questions(bank_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 获取单个题目
+#[command]
+pub fn get_question(id: i64) -> Result<Question, String> {
+    question_bank_manager::get_question(id)
+        .map_err(|e| e.to_string())
+}
+
+/// 更新题目
+#[command]
+pub fn update_question(
+    id: i64,
+    content: Option<String>,
+    metadata: Option<String>,
+) -> Result<(), String> {
+    question_bank_manager::update_question(id, content, metadata)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除题目
+#[command]
+pub fn delete_question(id: i64) -> Result<(), String> {
+    question_bank_manager::delete_question(id)
+        .map_err(|e| e.to_string())
+}
+
+/// 创建题目批注
+#[command]
+pub fn create_question_annotation(
+    question_id: i64,
+    selection_text: String,
+    selection_start: i64,
+    selection_end: i64,
+    question: String,
+    answer: String,
+) -> Result<i64, String> {
+    question_bank_manager::create_question_annotation(
+        question_id,
+        selection_text,
+        selection_start,
+        selection_end,
+        question,
+        answer,
+    )
+    .map_err(|e| e.to_string())
+}
+
+/// 获取题目的批注列表
+#[command]
+pub fn get_question_annotations(question_id: i64) -> Result<Vec<QuestionAnnotation>, String> {
+    question_bank_manager::get_question_annotations(question_id)
+        .map_err(|e| e.to_string())
+}
+
+/// 删除题目批注
+#[command]
+pub fn delete_question_annotation(id: i64) -> Result<(), String> {
+    question_bank_manager::delete_question_annotation(id)
         .map_err(|e| e.to_string())
 }

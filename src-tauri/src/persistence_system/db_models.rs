@@ -222,3 +222,40 @@ pub struct KeyboardShortcut {
     pub created_at: i64,
     pub updated_at: i64,
 }
+
+// ============= 题库与题目数据模型 =============
+
+// 题库
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuestionBank {
+    pub id: Option<i64>,
+    pub title: String,
+    pub description: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// 题目
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Question {
+    pub id: Option<i64>,
+    pub bank_id: i64,
+    pub content: String,
+    pub metadata: Option<String>,  // JSON 格式存储题目类型、选项等
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+// 题目批注
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QuestionAnnotation {
+    pub id: Option<i64>,
+    pub question_id: i64,
+    pub selection_text: String,
+    pub selection_start: i64,
+    pub selection_end: i64,
+    pub question: String,
+    pub answer: String,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
