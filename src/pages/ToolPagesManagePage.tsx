@@ -23,8 +23,10 @@ import {
 import { Add, Edit, Delete } from '@mui/icons-material';
 import { templateClient, toolPageClient } from '@/ui_system/modules/persistence_client';
 import type { Template, ToolPage, ToolPageData } from '@/ui_system/modules/persistence_client';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function ToolPagesManagePage() {
+  const { toast, confirm } = useNotification();
   const [toolPages, setToolPages] = useState<ToolPage[]>([]);
   const [templates, setTemplates] = useState<Template[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -82,12 +84,12 @@ export function ToolPagesManagePage() {
 
   async function handleSave() {
     if (!formData.name.trim()) {
-      alert('请填写页面名称');
+      toast.warning('请填写页面名称');
       return;
     }
 
     if (formData.template_ids.length === 0) {
-      alert('请至少选择一个模板');
+      toast.warning('请至少选择一个模板');
       return;
     }
 
@@ -101,19 +103,19 @@ export function ToolPagesManagePage() {
       handleCloseDialog();
     } catch (error) {
       console.error('Failed to save tool page:', error);
-      alert('保存失败');
+      toast.error('保存失败');
     }
   }
 
   async function handleDelete(id: number) {
-    if (!confirm('确定要删除这个工具页面吗？')) return;
+    if (!(await confirm('确定要删除这个工具页面吗？'))) return;
 
     try {
       await toolPageClient.deleteToolPage(id);
       await loadToolPages();
     } catch (error) {
       console.error('Failed to delete tool page:', error);
-      alert('删除失败');
+      toast.error('删除失败');
     }
   }
 

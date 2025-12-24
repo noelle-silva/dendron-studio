@@ -40,6 +40,7 @@ import type { Template, Provider } from '@/ui_system/modules/persistence_client'
 import { getModels, sendDirectMessage } from '@/ui_system/modules/request_client/chat';
 import { navigateTo } from '@/ui_system/modules/router_module';
 import { MessageContent } from '@/components/chat/MessageContent';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 interface TextSelection {
   text: string;
@@ -51,6 +52,7 @@ const DEFAULT_SYSTEM_PROMPT = ''; // 默认为空
 const ANSWER_SEPARATOR = '\n\n=== 答案与解析 ===\n\n'; // 题目和答案的分隔符
 
 export function QuestionPage() {
+  const { toast } = useNotification();
   const { questionId } = useParams<{ questionId: string }>();
   const [question, setQuestion] = useState<Question | null>(null);
   const [bank, setBank] = useState<QuestionBank | null>(null);
@@ -143,7 +145,7 @@ export function QuestionPage() {
       setBank(bankData);
     } catch (error) {
       console.error('加载题目失败:', error);
-      alert('加载题目失败');
+      toast.error('加载题目失败');
     }
   }
 
@@ -196,10 +198,10 @@ export function QuestionPage() {
       await questionBankClient.updateQuestion(question.id, { content });
       setIsEditingQuestion(false);
       await loadQuestion(question.id);
-      alert('题目保存成功');
+      toast.success('题目保存成功');
     } catch (error) {
       console.error('保存题目失败:', error);
-      alert('保存题目失败');
+      toast.error('保存题目失败');
     }
   }
 
@@ -231,10 +233,10 @@ export function QuestionPage() {
       });
       setIsEditingAnswer(false);
       await loadQuestion(question.id);
-      alert('答案保存成功');
+      toast.success('答案保存成功');
     } catch (error) {
       console.error('保存答案失败:', error);
-      alert('保存答案失败');
+      toast.error('保存答案失败');
     }
   }
 
@@ -308,7 +310,7 @@ export function QuestionPage() {
     if (!question || !activeSelection) return;
 
     if (!selectedProviderId || !selectedModel) {
-      alert('请选择AI供应商和模型');
+      toast.warning('请选择AI供应商和模型');
       return;
     }
 
@@ -341,19 +343,19 @@ export function QuestionPage() {
         await loadAnnotations(question.id);
       } catch (error) {
         console.error('发送失败:', error);
-        alert(`发送失败: ${error}`);
+        toast.error(`发送失败: ${error}`);
       }
     })();
   }
 
   async function handleSendQuestion() {
     if (!question || !activeSelection || !questionText.trim()) {
-      alert('请输入问题');
+      toast.warning('请输入问题');
       return;
     }
 
     if (!selectedProviderId || !selectedModel) {
-      alert('请选择AI供应商和模型');
+      toast.warning('请选择AI供应商和模型');
       return;
     }
 
@@ -396,7 +398,7 @@ export function QuestionPage() {
         await loadAnnotations(question.id);
       } catch (error) {
         console.error('发送失败:', error);
-        alert(`发送失败: ${error}`);
+        toast.error(`发送失败: ${error}`);
       }
     })();
   }
@@ -410,7 +412,7 @@ export function QuestionPage() {
       setAnnotationToDelete(null);
     } catch (error) {
       console.error('删除失败:', error);
-      alert('删除失败');
+      toast.error('删除失败');
     }
   }
 

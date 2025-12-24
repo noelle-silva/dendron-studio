@@ -27,8 +27,10 @@ import { Add, Edit, Delete, Check, Close } from '@mui/icons-material';
 import { PageContainer } from '@/ui_system/modules/layout_module';
 import { aiConfig } from '@/ui_system/modules/persistence_client';
 import type { Provider, ProviderData } from '@/ui_system/modules/persistence_client/types';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function ProvidersPage() {
+  const { confirm } = useNotification();
   const [providers, setProviders] = useState<Provider[]>([]);
   const [openDialog, setOpenDialog] = useState(false);
   const [editingProvider, setEditingProvider] = useState<Provider | null>(null);
@@ -96,7 +98,7 @@ export function ProvidersPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (confirm('确定要删除此供应商吗？关联的角色也会被删除。')) {
+    if (await confirm('确定要删除此供应商吗？关联的角色也会被删除。')) {
       try {
         await aiConfig.deleteProvider(id);
         await loadProviders();

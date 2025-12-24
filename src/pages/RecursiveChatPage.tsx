@@ -41,6 +41,7 @@ import { loadShortcuts } from '@/store/keyboardShortcutsSlice';
 import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
 import { selectAllNodeIds, selectLayoutVersion, selectEdgeStyle, selectSelectedNodeId } from '@/store/recursiveChatSelectors';
 import { useThrottle } from '@/hooks/useThrottle';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 const nodeTypes: NodeTypes = {
   recursiveNode: RecursiveNodeComponent,
@@ -48,6 +49,7 @@ const nodeTypes: NodeTypes = {
 };
 
 export function RecursiveChatPage() {
+  const { toast } = useNotification();
   const dispatch = useDispatch();
   const {
     conversations,
@@ -412,12 +414,12 @@ export function RecursiveChatPage() {
   // 添加子节点草稿（在选中节点下方）
   const handleAddChildDraft = () => {
     if (!selectedNodeId) {
-      alert('请先选中一个节点');
+      toast.warning('请先选中一个节点');
       return;
     }
 
     if (!currentConversationId) {
-      alert('请先创建会话');
+      toast.warning('请先创建会话');
       return;
     }
 
@@ -440,12 +442,12 @@ export function RecursiveChatPage() {
   // 创建同级草稿节点
   const handleAddSiblingDraft = () => {
     if (!selectedNodeId) {
-      alert('请先选中一个节点');
+      toast.warning('请先选中一个节点');
       return;
     }
 
     if (!currentConversationId) {
-      alert('请先创建会话');
+      toast.warning('请先创建会话');
       return;
     }
 
@@ -642,7 +644,7 @@ export function RecursiveChatPage() {
       setConversationToDelete(null);
     } catch (error) {
       console.error('Failed to delete conversation:', error);
-      alert('删除会话失败');
+      toast.error('删除会话失败');
     }
   };
 

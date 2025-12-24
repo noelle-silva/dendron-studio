@@ -23,8 +23,10 @@ import {
 import { questionBankClient } from '@/ui_system/modules/persistence_client/questionBankClient';
 import type { QuestionBank, Question } from '@/ui_system/modules/persistence_client/questionBankTypes';
 import { navigateTo } from '@/ui_system/modules/router_module';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function QuestionBankDetailPage() {
+  const { toast } = useNotification();
   const { bankId } = useParams<{ bankId: string }>();
   const [bank, setBank] = useState<QuestionBank | null>(null);
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -42,7 +44,7 @@ export function QuestionBankDetailPage() {
       setBank(data);
     } catch (error) {
       console.error('加载题库失败:', error);
-      alert('加载题库失败');
+      toast.error('加载题库失败');
     }
   }
 
@@ -52,7 +54,7 @@ export function QuestionBankDetailPage() {
       setQuestions(list);
     } catch (error) {
       console.error('加载题目失败:', error);
-      alert('加载题目失败');
+      toast.error('加载题目失败');
     }
   }
 

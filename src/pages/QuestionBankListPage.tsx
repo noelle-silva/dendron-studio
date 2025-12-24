@@ -30,6 +30,7 @@ import {
 import { questionBankClient } from '@/ui_system/modules/persistence_client/questionBankClient';
 import type { QuestionBank } from '@/ui_system/modules/persistence_client/questionBankTypes';
 import { navigateTo } from '@/ui_system/modules/router_module';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 // JSON 格式示例
 const JSON_FORMAT_EXAMPLE = `[
@@ -68,6 +69,7 @@ const JSON_FORMAT_EXAMPLE = `[
 ]`;
 
 export function QuestionBankListPage() {
+  const { toast, confirm } = useNotification();
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [newBankDialogOpen, setNewBankDialogOpen] = useState(false);
   const [editBankDialogOpen, setEditBankDialogOpen] = useState(false);
@@ -87,13 +89,13 @@ export function QuestionBankListPage() {
       setBanks(list);
     } catch (error) {
       console.error('加载题库失败:', error);
-      alert('加载题库失败');
+      toast.error('加载题库失败');
     }
   }
 
   async function handleCreateBank() {
     if (!bankTitle.trim()) {
-      alert('请输入题库名称');
+      toast.warning('请输入题库名称');
       return;
     }
 
@@ -108,13 +110,13 @@ export function QuestionBankListPage() {
       await loadBanks();
     } catch (error) {
       console.error('创建题库失败:', error);
-      alert('创建题库失败');
+      toast.error('创建题库失败');
     }
   }
 
   async function handleUpdateBank() {
     if (!editingBank || !bankTitle.trim()) {
-      alert('请输入题库名称');
+      toast.warning('请输入题库名称');
       return;
     }
 
@@ -130,12 +132,12 @@ export function QuestionBankListPage() {
       await loadBanks();
     } catch (error) {
       console.error('更新题库失败:', error);
-      alert('更新题库失败');
+      toast.error('更新题库失败');
     }
   }
 
   async function handleDeleteBank(bank: QuestionBank) {
-    if (!confirm(`确定删除题库"${bank.title}"吗？这将删除该题库下的所有题目和批注。`)) {
+    if (!(await confirm(`确定删除题库"${bank.title}"吗？这将删除该题库下的所有题目和批注。`))) {
       return;
     }
 
@@ -144,7 +146,7 @@ export function QuestionBankListPage() {
       await loadBanks();
     } catch (error) {
       console.error('删除题库失败:', error);
-      alert('删除题库失败');
+      toast.error('删除题库失败');
     }
   }
 
@@ -159,13 +161,12 @@ export function QuestionBankListPage() {
       try {
         const text = await file.text();
         const bankId = await questionBankClient.importFromJson(text);
-        alert('导入成功！');
+        toast.success('导入成功！');
         await loadBanks();
-        // 跳转到新导入的题库
         navigateTo(`/question-banks/${bankId}`);
       } catch (error) {
         console.error('导入失败:', error);
-        alert(`导入失败: ${error}`);
+        toast.error(`导入失败: ${error}`);
       }
     };
     input.click();
@@ -191,10 +192,10 @@ export function QuestionBankListPage() {
   async function handleCopyFormat() {
     try {
       await navigator.clipboard.writeText(JSON_FORMAT_EXAMPLE);
-      alert('已复制到剪贴板');
+      toast.success('已复制到剪贴板');
     } catch (error) {
       console.error('复制失败:', error);
-      alert('复制失败，请手动复制');
+      toast.error('复制失败，请手动复制');
     }
   }
 

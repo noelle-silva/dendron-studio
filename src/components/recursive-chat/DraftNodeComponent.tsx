@@ -12,6 +12,7 @@ import { sendRecursiveNodeMessageStream, getModels } from '@/ui_system/modules/r
 import { aiConfig } from '@/ui_system/modules/persistence_client';
 import type { Role } from '@/ui_system/modules/persistence_client/types';
 import { makeSelectNode } from '@/store/recursiveChatSelectors';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 interface DraftNodeComponentProps {
   data: {
@@ -22,6 +23,7 @@ interface DraftNodeComponentProps {
 }
 
 export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
+  const { toast } = useNotification();
   const dispatch = useDispatch();
   const { nodeId, isSelected } = data;
   const { currentConversationId, focusDraftInputTrigger } = useSelector((state: RootState) => state.recursiveChat);
@@ -287,7 +289,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         unlistenError();
 
         setIsSending(false);
-        alert(`AI请求失败: ${event.payload.error}`);
+        toast.error(`AI请求失败: ${event.payload.error}`);
       });
 
       // 发送流式请求
@@ -295,7 +297,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
     } catch (error) {
       console.error('[DraftNode] 发送失败:', error);
-      alert(`发送失败: ${error}`);
+      toast.error(`发送失败: ${error}`);
       setIsSending(false);
     }
   };

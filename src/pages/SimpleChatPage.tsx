@@ -13,8 +13,10 @@ import { MessageContent } from '@/components/chat/MessageContent';
 import '@/components/chat/MessageContent.css';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { useLocalStorage } from '@/ui_system/hooks';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function SimpleChatPage() {
+  const { toast } = useNotification();
   // 状态管理
   const [roles, setRoles] = useState<Role[]>([]);
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
@@ -151,7 +153,7 @@ export function SimpleChatPage() {
       setSelectedImages(prev => [...prev, ...validPaths]);
     } catch (error) {
       console.error('Failed to upload images:', error);
-      alert('图片上传失败');
+      toast.error('图片上传失败');
     }
 
     // 清空 input
@@ -342,7 +344,7 @@ export function SimpleChatPage() {
       }, 2000);
     } catch (error) {
       console.error('Failed to copy message:', error);
-      alert('复制失败');
+      toast.error('复制失败');
     }
   }
 
@@ -390,7 +392,7 @@ export function SimpleChatPage() {
       setConversationToDelete(null);
     } catch (error) {
       console.error('Failed to delete conversation:', error);
-      alert('删除会话失败');
+      toast.error('删除会话失败');
     }
   }
 

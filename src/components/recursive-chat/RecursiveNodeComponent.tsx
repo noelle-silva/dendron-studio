@@ -11,6 +11,7 @@ import type { RootState } from '@/store/store';
 import { MessageContent } from '@/components/chat/MessageContent';
 import * as imageClient from '@/ui_system/modules/persistence_client/imageClient';
 import { makeSelectNode, makeSelectNodeChildren } from '@/store/recursiveChatSelectors';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 interface RecursiveNodeComponentProps {
   data: {
@@ -21,6 +22,7 @@ interface RecursiveNodeComponentProps {
 }
 
 export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProps) => {
+  const { toast } = useNotification();
   const dispatch = useDispatch();
   const { nodeId, isSelected, onSelect } = data;
 
@@ -254,7 +256,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       dispatch(deleteNodeCascade(node.id));
     } catch (error) {
       console.error('Failed to delete node cascade:', error);
-      alert('删除失败：' + error);
+      toast.error('删除失败：' + error);
     }
   };
 
@@ -272,7 +274,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
       dispatch(deleteNodeKeepChildren(node.id));
     } catch (error) {
       console.error('Failed to delete node keep children:', error);
-      alert('删除失败：' + error);
+      toast.error('删除失败：' + error);
     }
   };
 

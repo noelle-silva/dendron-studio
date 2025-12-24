@@ -1,6 +1,7 @@
 import { Provider } from 'react-redux';
 import { Router, registerRoutes } from '@/ui_system/modules/router_module';
 import { ThemeProvider } from '@/ui_system/modules/theme_module';
+import { NotificationProvider } from '@/ui_system/modules/notification_module';
 import { getStore, registerSlice } from '@/ui_system/modules/store_module';
 import { AppLayout } from '@/components/app/AppLayout';
 import { HomePage } from '@/pages/HomePage';
@@ -48,9 +49,11 @@ function App() {
   return (
     <Provider store={store}>
       <ThemeProvider>
-        <AppLayout>
-          <Router />
-        </AppLayout>
+        <NotificationProvider>
+          <AppLayout>
+            <Router />
+          </AppLayout>
+        </NotificationProvider>
       </ThemeProvider>
     </Provider>
   );

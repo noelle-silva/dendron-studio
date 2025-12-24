@@ -31,8 +31,10 @@ import { aiConfig, imageClient } from '@/ui_system/modules/persistence_client';
 import { getModels } from '@/ui_system/modules/request_client';
 import type { Role, RoleData, Provider } from '@/ui_system/modules/persistence_client/types';
 import { convertFileSrc } from '@tauri-apps/api/core';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function RolesPage() {
+  const { toast, confirm } = useNotification();
   const [roles, setRoles] = useState<Role[]>([]);
   const [providers, setProviders] = useState<Provider[]>([]);
   const [models, setModels] = useState<string[]>([]);
@@ -172,7 +174,7 @@ export function RolesPage() {
       setAvatarPreview(url);
     } catch (error) {
       console.error('Failed to upload avatar:', error);
-      alert('头像上传失败');
+      toast.error('头像上传失败');
     }
 
     // 清空 input
@@ -196,7 +198,7 @@ export function RolesPage() {
   };
 
   const handleDelete = async (id: number) => {
-    if (confirm('确定要删除此角色吗？')) {
+    if (await confirm('确定要删除此角色吗？')) {
       try {
         await aiConfig.deleteRole(id);
         await loadData();

@@ -20,8 +20,10 @@ import {
 import { Add, Edit, Delete } from '@mui/icons-material';
 import { templateClient } from '@/ui_system/modules/persistence_client';
 import type { Template, TemplateData } from '@/ui_system/modules/persistence_client';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function TemplateManagePage() {
+  const { toast, confirm } = useNotification();
   const [templates, setTemplates] = useState<Template[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingTemplate, setEditingTemplate] = useState<Template | null>(null);
@@ -59,7 +61,7 @@ export function TemplateManagePage() {
 
   async function handleSave() {
     if (!formData.name.trim() || !formData.content.trim()) {
-      alert('请填写模板名称和内容');
+      toast.warning('请填写模板名称和内容');
       return;
     }
 
@@ -73,19 +75,19 @@ export function TemplateManagePage() {
       handleCloseDialog();
     } catch (error) {
       console.error('Failed to save template:', error);
-      alert('保存失败');
+      toast.error('保存失败');
     }
   }
 
   async function handleDelete(id: number) {
-    if (!confirm('确定要删除这个模板吗？')) return;
+    if (!(await confirm('确定要删除这个模板吗？'))) return;
 
     try {
       await templateClient.deleteTemplate(id);
       await loadTemplates();
     } catch (error) {
       console.error('Failed to delete template:', error);
-      alert('删除失败');
+      toast.error('删除失败');
     }
   }
 

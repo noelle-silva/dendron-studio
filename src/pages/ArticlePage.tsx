@@ -35,6 +35,7 @@ import { articleClient, templateClient, aiConfig } from '@/ui_system/modules/per
 import type { Article, Annotation, Template, Provider } from '@/ui_system/modules/persistence_client';
 import { getModels, sendDirectMessage } from '@/ui_system/modules/request_client/chat';
 import { navigateTo } from '@/ui_system/modules/router_module';
+import { useNotification } from '@/ui_system/modules/notification_module';
 
 interface TextSelection {
   text: string;
@@ -45,6 +46,7 @@ interface TextSelection {
 const DEFAULT_SYSTEM_PROMPT = '你是一名文章批注助手。请结合提供的文章全文和用户选中的片段，回答用户的问题，并给出简明批注。';
 
 export function ArticlePage() {
+  const { toast, confirm } = useNotification();
   const [articles, setArticles] = useState<Article[]>([]);
   const [currentArticleId, setCurrentArticleId] = useState<number | null>(null);
   const [title, setTitle] = useState('');
@@ -175,7 +177,7 @@ export function ArticlePage() {
       setIsEditing(false);
     } catch (error) {
       console.error('Failed to save article:', error);
-      alert('保存文章失败');
+      toast.error('保存文章失败');
     }
   }
 
@@ -202,12 +204,12 @@ export function ArticlePage() {
       await loadArticles();
     } catch (error) {
       console.error('Failed to create article:', error);
-      alert('创建文章失败');
+      toast.error('创建文章失败');
     }
   }
 
   async function handleDeleteArticle(id: number) {
-    if (!confirm('确定删除这篇文章及其批注吗？')) return;
+    if (!(await confirm('确定删除这篇文章及其批注吗？'))) return;
     try {
       await articleClient.deleteArticle(id);
       setCurrentArticleId(null);
@@ -217,7 +219,7 @@ export function ArticlePage() {
       await loadArticles();
     } catch (error) {
       console.error('Failed to delete article:', error);
-      alert('删除失败');
+      toast.error('删除失败');
     }
   }
 
@@ -294,18 +296,18 @@ export function ArticlePage() {
       return id;
     } catch (error) {
       console.error('Failed to persist article:', error);
-      alert('请先保存文章后再提问');
+      toast.error('请先保存文章后再提问');
       return null;
     }
   }
 
   async function handleSendQuestion() {
     if (!activeSelection) {
-      alert('未找到选中的文本');
+      toast.warning('未找到选中的文本');
       return;
     }
     if (!selectedProviderId || !selectedModel) {
-      alert('请先选择 AI 供应商和模型');
+      toast.warning('请先选择 AI 供应商和模型');
       return;
     }
 
@@ -340,7 +342,7 @@ export function ArticlePage() {
       closeQuestionDialog();
     } catch (error) {
       console.error('Failed to ask AI:', error);
-      alert('提问失败，请重试');
+      toast.error('提问失败，请重试');
     } finally {
       setIsSending(false);
     }
@@ -354,7 +356,7 @@ export function ArticlePage() {
       }
     } catch (error) {
       console.error('Failed to delete annotation:', error);
-      alert('删除批注失败');
+      toast.error('删除批注失败');
     }
   }
 
