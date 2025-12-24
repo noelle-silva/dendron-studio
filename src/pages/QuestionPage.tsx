@@ -118,12 +118,17 @@ export function QuestionPage() {
       let questionContent = data.content;
       let answerContent = '';
 
-      // 从 metadata 提取答案
+      // 从 metadata 提取答案和选项
       if (data.metadata) {
         try {
           const meta = JSON.parse(data.metadata);
           if (meta.answer) {
             answerContent = meta.answer;
+          }
+
+          // 如果是选择题，把选项拼接到题目内容中
+          if (meta.type === 'choice' && meta.options && Array.isArray(meta.options)) {
+            questionContent = questionContent + '\n\n' + meta.options.join('\n');
           }
         } catch (e) {
           console.error('解析 metadata 失败:', e);
