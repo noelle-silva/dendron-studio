@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useQuestionBankNavigation } from '@/hooks/useQuestionBankNavigation';
 import {
   Box,
   Button,
@@ -69,6 +70,7 @@ const JSON_FORMAT_EXAMPLE = `[
 ]`;
 
 export function QuestionBankListPage() {
+  useQuestionBankNavigation();
   const { toast, confirm } = useNotification();
   const [banks, setBanks] = useState<QuestionBank[]>([]);
   const [newBankDialogOpen, setNewBankDialogOpen] = useState(false);

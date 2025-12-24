@@ -1,9 +1,11 @@
 import { Drawer, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Divider, Typography, Box } from '@mui/material';
 import { Home, Settings, CloudQueue, Person, Chat, AccountTree, Build, TextSnippet, Dashboard, Description, Quiz } from '@mui/icons-material';
 import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { navigateTo, getCurrentRoute } from '@/ui_system/modules/router_module';
 import { toolPageClient } from '@/ui_system/modules/persistence_client';
 import type { ToolPage } from '@/ui_system/modules/persistence_client';
+import type { RootState } from '@/ui_system/modules/store_module/store';
 
 const DRAWER_WIDTH = 260;
 
@@ -32,6 +34,9 @@ const manageItems: MenuItem[] = [
 export function AppSidebar() {
   const [currentPath, setCurrentPath] = useState('/');
   const [toolPages, setToolPages] = useState<ToolPage[]>([]);
+  const lastQuestionBankPath = useSelector(
+    (state: RootState) => state.questionBank.lastVisitedPath
+  );
 
   useEffect(() => {
     try {
@@ -53,8 +58,14 @@ export function AppSidebar() {
   }
 
   const handleNavigation = (path: string) => {
-    setCurrentPath(path);
-    navigateTo(path);
+    // 如果点击题库管理且有记忆的路径,导航到记忆的路径
+    let targetPath = path;
+    if (path === '/question-banks' && lastQuestionBankPath) {
+      targetPath = lastQuestionBankPath;
+    }
+
+    setCurrentPath(targetPath);
+    navigateTo(targetPath);
     // 如果从工具页面管理页面离开，刷新工具页面列表
     if (currentPath === '/tool-pages') {
       loadToolPages();

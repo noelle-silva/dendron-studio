@@ -3,6 +3,7 @@ import { getRootReducer, registerSliceReducer } from './rootReducer';
 import type { ChatState } from '@/store/chatSlice';
 import type { RecursiveChatState } from '@/store/recursiveChatSlice';
 import type { KeyboardShortcutsState } from '@/store/keyboardShortcutsSlice';
+import type { QuestionBankState } from '@/store/questionBankSlice';
 
 let store: ReturnType<typeof configureStore> | null = null;
 
@@ -33,6 +34,7 @@ export interface RootState {
   chat: ChatState;
   recursiveChat: RecursiveChatState;
   keyboardShortcuts: KeyboardShortcutsState;
+  questionBank: QuestionBankState;
 }
 
 export type AppDispatch = ReturnType<typeof getStore>['dispatch'];

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useQuestionBankNavigation } from '@/hooks/useQuestionBankNavigation';
 import {
   Box,
   Button,
@@ -54,6 +55,7 @@ const ANSWER_SEPARATOR = '\n\n=== 答案与解析 ===\n\n'; // 题目和答案�
 const OPTIONS_SEPARATOR = '\n\n=== 选项 ===\n\n'; // 题目和选项的分隔符
 
 export function QuestionPage() {
+  useQuestionBankNavigation();
   const { toast } = useNotification();
   const { questionId } = useParams<{ questionId: string }>();
   const [question, setQuestion] = useState<Question | null>(null);

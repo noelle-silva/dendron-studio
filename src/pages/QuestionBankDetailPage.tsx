@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useQuestionBankNavigation } from '@/hooks/useQuestionBankNavigation';
 import {
   Box,
   Typography,
@@ -23,6 +24,7 @@ import { navigateTo } from '@/ui_system/modules/router_module';
 import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function QuestionBankDetailPage() {
+  useQuestionBankNavigation();
   const { toast } = useNotification();
   const { bankId } = useParams<{ bankId: string }>();
   const [bank, setBank] = useState<QuestionBank | null>(null);
