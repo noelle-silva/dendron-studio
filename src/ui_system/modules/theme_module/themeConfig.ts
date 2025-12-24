@@ -1,5 +1,5 @@
 import { createTheme, Theme, lighten, darken } from '@mui/material/styles';
-import type { ThemeMode, ThemeConfig, ColorPreset, ColorRamp } from './types';
+import type { ThemeMode, ThemeConfig, ColorPreset, ColorRamp, ColorToneKey } from './types';
 
 let customConfig: ThemeConfig = {};
 
@@ -30,7 +30,7 @@ export const DEFAULT_COLOR_PRESET: ColorPreset = {
   },
 };
 
-function pickTone(ramp: ColorRamp, preferred: string[], fallback: string): string {
+function pickTone(ramp: ColorRamp, preferred: ColorToneKey[], fallback: string): string {
   for (const key of preferred) {
     if (key in ramp && ramp[key]) return ramp[key] as string;
   }

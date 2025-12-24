@@ -506,7 +506,7 @@ export function SettingsPage() {
                     <TextField
                       size="small"
                       value={capturedKey || '请按下快捷键...'}
-                      readOnly
+                      slotProps={{ input: { readOnly: true } }}
                       sx={{ flex: 1 }}
                       error={!!conflictError}
                       helperText={conflictError}
@@ -533,7 +533,7 @@ export function SettingsPage() {
                     <TextField
                       size="small"
                       value={shortcut.key_combination || '未设置'}
-                      readOnly
+                      slotProps={{ input: { readOnly: true } }}
                       onClick={() => startCapture(action)}
                       sx={{ flex: 1, cursor: 'pointer' }}
                     />

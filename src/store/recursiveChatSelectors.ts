@@ -2,7 +2,8 @@
 // 用于优化组件订阅，实现局部更新
 
 import { createSelector } from '@reduxjs/toolkit';
-import type { RootState } from './store';
+import type { RootState } from '@/ui_system/modules/store_module/store';
+import type { RecursiveNode } from './recursiveChatSlice';
 
 // ============================================
 // 节点相关 Selectors
@@ -94,7 +95,7 @@ export const makeSelectIsNodeInPath = () =>
     (nodes, selectedNodeId, nodeId) => {
       if (!selectedNodeId) return false;
 
-      let current = nodes[selectedNodeId];
+      let current: RecursiveNode | undefined = nodes[selectedNodeId];
       while (current) {
         if (current.id === nodeId) return true;
         current = current.parent_id ? nodes[current.parent_id] : undefined;
@@ -111,8 +112,8 @@ export const makeSelectNodeChildren = () =>
       (_: RootState, nodeId: string) => nodeId,
     ],
     (nodes, nodeId) => {
-      return Object.values(nodes)
-        .filter((node) => node.parent_id === nodeId)
-        .map((node) => node.id);
+      return (Object.values(nodes) as RecursiveNode[])
+        .filter((node: RecursiveNode) => node.parent_id === nodeId)
+        .map((node: RecursiveNode) => node.id);
     }
   );

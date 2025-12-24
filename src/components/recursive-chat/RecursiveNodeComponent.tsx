@@ -5,9 +5,8 @@ import { Box, Paper, Typography, Avatar, IconButton, Chip, Menu, MenuItem, Dialo
 import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess, Delete as DeleteIcon } from '@mui/icons-material';
 import { invoke } from '@tauri-apps/api/core';
 import { convertFileSrc } from '@tauri-apps/api/core';
-import type { RecursiveNode } from '@/store/recursiveChatSlice';
 import { updateNodeSize, updateNodeExpanded, deleteNodeCascade, deleteNodeKeepChildren } from '@/store/recursiveChatSlice';
-import type { RootState } from '@/store/store';
+import type { RootState } from '@/ui_system/modules/store_module/store';
 import { MessageContent } from '@/components/chat/MessageContent';
 import * as imageClient from '@/ui_system/modules/persistence_client/imageClient';
 import { makeSelectNode, makeSelectNodeChildren } from '@/store/recursiveChatSelectors';

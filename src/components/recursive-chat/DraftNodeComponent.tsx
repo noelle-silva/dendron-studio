@@ -6,7 +6,6 @@ import { Send as SendIcon, Close as CloseIcon } from '@mui/icons-material';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import type { RootState } from '@/ui_system/modules/store_module';
-import type { RecursiveNode } from '@/store/recursiveChatSlice';
 import { deleteNode, setSelectedNode, updateNodeSize, updateNodeContent, setNodeStreaming, markNodeStreamingComplete } from '@/store/recursiveChatSlice';
 import { sendRecursiveNodeMessageStream, getModels } from '@/ui_system/modules/request_client/chat';
 import { aiConfig } from '@/ui_system/modules/persistence_client';

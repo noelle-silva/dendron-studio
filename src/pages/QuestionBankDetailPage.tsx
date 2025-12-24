@@ -8,8 +8,6 @@ import {
   ListItemButton,
   ListItemText,
   Divider,
-  Button,
-  IconButton,
   Breadcrumbs,
   Link,
   Card,
@@ -17,7 +15,6 @@ import {
   Chip,
 } from '@mui/material';
 import {
-  ArrowBack,
   QuizOutlined,
 } from '@mui/icons-material';
 import { questionBankClient } from '@/ui_system/modules/persistence_client/questionBankClient';

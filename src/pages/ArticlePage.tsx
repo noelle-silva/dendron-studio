@@ -223,7 +223,7 @@ export function ArticlePage() {
     }
   }
 
-  function getSelectionFromPreview(event: React.MouseEvent<HTMLDivElement>): TextSelection | null {
+  function getSelectionFromPreview(_event: React.MouseEvent<HTMLDivElement>): TextSelection | null {
     if (!previewRef.current) return null;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;

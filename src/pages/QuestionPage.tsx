@@ -23,7 +23,6 @@ import {
   FormControl,
   InputLabel,
   CircularProgress,
-  Divider,
 } from '@mui/material';
 import {
   Edit,
@@ -83,7 +82,6 @@ export function QuestionPage() {
   const [questionText, setQuestionText] = useState('');
   const [dialogTemplateId, setDialogTemplateId] = useState<number | null>(null);
   const [activeSelection, setActiveSelection] = useState<TextSelection | null>(null);
-  const [isSending, setIsSending] = useState(false);
   const [detailAnnotation, setDetailAnnotation] = useState<QuestionAnnotation | null>(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [annotationToDelete, setAnnotationToDelete] = useState<QuestionAnnotation | null>(null);
@@ -319,34 +317,6 @@ export function QuestionPage() {
     setIsEditingQuestion(false);
   }
 
-  async function handleSaveAnswer() {
-    if (!question) return;
-
-    try {
-      // 更新 metadata，把 answer 存进去
-      let metadata = {};
-      if (question.metadata) {
-        try {
-          metadata = JSON.parse(question.metadata);
-        } catch (e) {
-          console.error('解析 metadata 失败:', e);
-        }
-      }
-
-      metadata = { ...metadata, answer };
-
-      await questionBankClient.updateQuestion(question.id, {
-        metadata: JSON.stringify(metadata)
-      });
-      setIsEditingAnswer(false);
-      await loadQuestion(question.id);
-      toast.success('答案保存成功');
-    } catch (error) {
-      console.error('保存答案失败:', error);
-      toast.error('保存答案失败');
-    }
-  }
-
   function handleCancelEditAnswer() {
     if (question) {
       loadQuestion(question.id);
@@ -355,7 +325,7 @@ export function QuestionPage() {
   }
 
   // 文本选择逻辑 - 支持题目和答案两个独立组件
-  function getSelectionFromPreview(event: React.MouseEvent<HTMLDivElement>): TextSelection | null {
+  function getSelectionFromPreview(_event: React.MouseEvent<HTMLDivElement>): TextSelection | null {
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
 
@@ -496,7 +466,6 @@ export function QuestionPage() {
 
     // 立即关闭窗口，异步处理
     setQuestionDialogOpen(false);
-    setIsSending(false);
     const currentQuestion = questionText;
     const currentSelection = activeSelection;
     const currentDialogTemplateId = dialogTemplateId;
@@ -1167,7 +1136,7 @@ export function QuestionPage() {
                 回答:
               </Typography>
               <Box sx={{ '& > *': { mb: 0 } }}>
-                <MessageContent content={detailAnnotation.answer} />
+                <MessageContent content={detailAnnotation.answer} role="assistant" />
               </Box>
             </>
           )}
