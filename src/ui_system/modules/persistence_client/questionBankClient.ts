@@ -122,4 +122,9 @@ export const questionBankClient = {
   async deleteQuestionAnnotation(id: number): Promise<void> {
     return invoke<void>('delete_question_annotation', { id });
   },
+
+  // 题目图片上传
+  async uploadQuestionImage(imageData: string, extension: string): Promise<string> {
+    return invoke<string>('upload_question_image', { imageData, extension });
+  },
 };

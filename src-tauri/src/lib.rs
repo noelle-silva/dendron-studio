@@ -140,6 +140,7 @@ pub fn run() {
             persistence_system::tauri_bridge::create_question_annotation,
             persistence_system::tauri_bridge::get_question_annotations,
             persistence_system::tauri_bridge::delete_question_annotation,
+            persistence_system::tauri_bridge::upload_question_image,
             // request_system 的 Commands
             request_system::tauri_bridge::send_chat_message,
             request_system::tauri_bridge::send_chat_message_stream,

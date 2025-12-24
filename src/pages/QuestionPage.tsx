@@ -32,15 +32,17 @@ import {
   Delete,
   InfoOutlined,
   MoreVert,
+  Image as ImageIcon,
 } from '@mui/icons-material';
 import { questionBankClient } from '@/ui_system/modules/persistence_client/questionBankClient';
-import { templateClient, aiConfig } from '@/ui_system/modules/persistence_client';
+import { templateClient, aiConfig, imageClient } from '@/ui_system/modules/persistence_client';
 import type { Question, QuestionAnnotation, QuestionBank } from '@/ui_system/modules/persistence_client/questionBankTypes';
 import type { Template, Provider } from '@/ui_system/modules/persistence_client';
 import { getModels, sendDirectMessage } from '@/ui_system/modules/request_client/chat';
 import { navigateTo } from '@/ui_system/modules/router_module';
 import { MessageContent } from '@/components/chat/MessageContent';
 import { useNotification } from '@/ui_system/modules/notification_module';
+import { convertFileSrc } from '@tauri-apps/api/core';
 
 interface TextSelection {
   text: string;
@@ -57,7 +59,10 @@ export function QuestionPage() {
   const [question, setQuestion] = useState<Question | null>(null);
   const [bank, setBank] = useState<QuestionBank | null>(null);
   const [content, setContent] = useState('');
+  const [options, setOptions] = useState<string[]>([]);
   const [answer, setAnswer] = useState('');
+  const [imagePath, setImagePath] = useState<string | null>(null);
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [annotations, setAnnotations] = useState<QuestionAnnotation[]>([]);
   const [isEditingQuestion, setIsEditingQuestion] = useState(false);
   const [isEditingAnswer, setIsEditingAnswer] = useState(false);
@@ -119,8 +124,10 @@ export function QuestionPage() {
       // 直接使用 content，不做拼接
       let questionContent = data.content;
       let answerContent = '';
+      let imagePathValue: string | null = null;
+      let optionsValue: string[] = [];
 
-      // 从 metadata 提取答案和选项
+      // 从 metadata 提取答案、选项和图片
       if (data.metadata) {
         try {
           const meta = JSON.parse(data.metadata);
@@ -128,9 +135,14 @@ export function QuestionPage() {
             answerContent = meta.answer;
           }
 
-          // 如果是选择题，把选项拼接到题目内容中
+          // 提取图片路径
+          if (meta.image) {
+            imagePathValue = meta.image;
+          }
+
+          // 提取选项（不再拼接到题目中）
           if (meta.type === 'choice' && meta.options && Array.isArray(meta.options)) {
-            questionContent = questionContent + '\n\n' + meta.options.join('\n');
+            optionsValue = meta.options;
           }
         } catch (e) {
           console.error('解析 metadata 失败:', e);
@@ -138,7 +150,23 @@ export function QuestionPage() {
       }
 
       setContent(questionContent);
+      setOptions(optionsValue);
       setAnswer(answerContent);
+      setImagePath(imagePathValue);
+
+      // 加载图片显示 URL
+      if (imagePathValue) {
+        try {
+          const fullPath = await imageClient.getImagePath(imagePathValue);
+          const url = convertFileSrc(fullPath);
+          setImageUrl(url);
+        } catch (error) {
+          console.error('加载图片失败:', error);
+          setImageUrl(null);
+        }
+      } else {
+        setImageUrl(null);
+      }
 
       // 加载题库信息
       const bankData = await questionBankClient.getQuestionBank(data.bank_id);
@@ -195,14 +223,75 @@ export function QuestionPage() {
     if (!question) return;
 
     try {
-      await questionBankClient.updateQuestion(question.id, { content });
+      // 更新 metadata，把图片路径、选项和答案都存进去
+      let metadata = {};
+      if (question.metadata) {
+        try {
+          metadata = JSON.parse(question.metadata);
+        } catch (e) {
+          console.error('解析 metadata 失败:', e);
+        }
+      }
+
+      // 同时保存图片、选项和答案
+      metadata = { ...metadata, image: imagePath, options, answer };
+
+      await questionBankClient.updateQuestion(question.id, {
+        content,
+        metadata: JSON.stringify(metadata)
+      });
       setIsEditingQuestion(false);
+      setIsEditingAnswer(false);
       await loadQuestion(question.id);
-      toast.success('题目保存成功');
+      toast.success('保存成功');
     } catch (error) {
-      console.error('保存题目失败:', error);
-      toast.error('保存题目失败');
+      console.error('保存失败:', error);
+      toast.error('保存失败');
     }
+  }
+
+  async function handleUploadImage() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = async (e: any) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      try {
+        // 读取文件为 base64
+        const reader = new FileReader();
+        reader.onload = async (event) => {
+          const base64String = event.target?.result as string;
+          // 移除 data:image/xxx;base64, 前缀
+          const base64Data = base64String.split(',')[1];
+
+          // 获取文件扩展名
+          const extension = file.name.split('.').pop() || 'png';
+
+          // 上传到后端
+          const path = await questionBankClient.uploadQuestionImage(base64Data, extension);
+          setImagePath(path);
+
+          // 加载图片显示 URL
+          const fullPath = await imageClient.getImagePath(path);
+          const url = convertFileSrc(fullPath);
+          setImageUrl(url);
+
+          toast.success('图片上传成功');
+        };
+        reader.readAsDataURL(file);
+      } catch (error) {
+        console.error('上传图片失败:', error);
+        toast.error('上传图片失败');
+      }
+    };
+    input.click();
+  }
+
+  function handleRemoveImage() {
+    setImagePath(null);
+    setImageUrl(null);
   }
 
   function handleCancelEditQuestion() {
@@ -247,17 +336,34 @@ export function QuestionPage() {
     setIsEditingAnswer(false);
   }
 
-  // 文本选择逻辑 - 统一处理题目和答案
+  // 文本选择逻辑 - 支持题目和答案两个独立组件
   function getSelectionFromPreview(event: React.MouseEvent<HTMLDivElement>): TextSelection | null {
-    if (!previewRef.current) return null;
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
 
     const range = sel.getRangeAt(0);
-    if (!previewRef.current.contains(range.commonAncestorContainer)) return null;
+
+    // 判断选择在题目部分还是答案部分
+    let container: HTMLElement | null = null;
+    let offsetBase = 0;
+    let sourceText = '';
+
+    if (contentRef.current?.contains(range.commonAncestorContainer)) {
+      // 选择在题目部分
+      container = contentRef.current;
+      offsetBase = 0;
+      sourceText = content;
+    } else if (previewRef.current?.contains(range.commonAncestorContainer)) {
+      // 选择在答案部分
+      container = previewRef.current;
+      offsetBase = contentLength; // 答案部分的偏移量需要加上题目长度和分隔符长度
+      sourceText = answer;
+    } else {
+      return null;
+    }
 
     const walker = document.createTreeWalker(
-      previewRef.current,
+      container,
       NodeFilter.SHOW_TEXT
     );
 
@@ -278,7 +384,13 @@ export function QuestionPage() {
     }
 
     if (start === -1 || end === -1) return null;
-    return { text: fullContent.slice(start, end), start, end };
+
+    // 返回的偏移量是相对于 fullContent 的，所以需要加上 offsetBase
+    return {
+      text: sourceText.slice(start, end),
+      start: start + offsetBase,
+      end: end + offsetBase
+    };
   }
 
   function handlePreviewContextMenu(event: React.MouseEvent<HTMLDivElement>) {
@@ -422,26 +534,32 @@ export function QuestionPage() {
     setDetailMenuAnchor(null);
   }
 
-  // 批注可视化渲染 - 渲染完整内容（题目 + 分隔符 + 答案）
+  // 批注可视化渲染 - 分别渲染题目和答案的批注
   const colors = ['rgba(255, 235, 59, 0.3)', 'rgba(76, 175, 80, 0.3)', 'rgba(33, 150, 243, 0.3)', 'rgba(233, 30, 99, 0.3)'];
 
-  const renderedFullContent = useMemo(() => {
-    if (!fullContent) {
+  // 渲染题目内容（包含题目的批注）
+  const renderedContent = useMemo(() => {
+    if (!content) {
       return <Typography color="text.secondary">暂无内容</Typography>;
     }
 
-    if (annotations.length === 0) {
+    // 筛选题目部分的批注（偏移量 < content.length）
+    const contentAnnotations = annotations.filter(
+      (ann) => ann.selection_start < content.length
+    );
+
+    if (contentAnnotations.length === 0) {
       return (
         <Typography component="div" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-          {fullContent}
+          {content}
         </Typography>
       );
     }
 
-    const boundaries = new Set<number>([0, fullContent.length]);
-    annotations.forEach((ann) => {
+    const boundaries = new Set<number>([0, content.length]);
+    contentAnnotations.forEach((ann) => {
       boundaries.add(ann.selection_start);
-      boundaries.add(ann.selection_end);
+      boundaries.add(Math.min(ann.selection_end, content.length));
     });
     const points = Array.from(boundaries).sort((a, b) => a - b);
 
@@ -449,10 +567,10 @@ export function QuestionPage() {
     for (let i = 0; i < points.length - 1; i++) {
       const start = points[i];
       const end = points[i + 1];
-      const segmentText = fullContent.slice(start, end);
+      const segmentText = content.slice(start, end);
 
-      const covering = annotations.filter(
-        (a) => start < a.selection_end && end > a.selection_start
+      const covering = contentAnnotations.filter(
+        (a) => start < Math.min(a.selection_end, content.length) && end > a.selection_start
       );
 
       if (covering.length === 0) {
@@ -491,7 +609,90 @@ export function QuestionPage() {
     }
 
     return <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{parts}</div>;
-  }, [fullContent, annotations]);
+  }, [content, annotations]);
+
+  // 渲染答案内容（包含答案的批注）
+  const renderedAnswer = useMemo(() => {
+    if (!answer) {
+      return <Typography color="text.secondary">暂无答案</Typography>;
+    }
+
+    // 筛选答案部分的批注（偏移量 >= contentLength）
+    const answerAnnotations = annotations.filter(
+      (ann) => ann.selection_start >= contentLength
+    );
+
+    if (answerAnnotations.length === 0) {
+      return (
+        <Typography component="div" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
+          {answer}
+        </Typography>
+      );
+    }
+
+    const boundaries = new Set<number>([0, answer.length]);
+    answerAnnotations.forEach((ann) => {
+      // 将批注偏移量转换为相对于 answer 的偏移量
+      const relStart = ann.selection_start - contentLength;
+      const relEnd = ann.selection_end - contentLength;
+      if (relStart >= 0 && relStart < answer.length) {
+        boundaries.add(relStart);
+      }
+      if (relEnd >= 0 && relEnd <= answer.length) {
+        boundaries.add(relEnd);
+      }
+    });
+    const points = Array.from(boundaries).sort((a, b) => a - b);
+
+    const parts: React.ReactNode[] = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const start = points[i];
+      const end = points[i + 1];
+      const segmentText = answer.slice(start, end);
+
+      const covering = answerAnnotations.filter((a) => {
+        const relStart = a.selection_start - contentLength;
+        const relEnd = a.selection_end - contentLength;
+        return start < relEnd && end > relStart;
+      });
+
+      if (covering.length === 0) {
+        parts.push(<span key={i}>{segmentText}</span>);
+      } else {
+        const shadows = covering
+          .map((c, idx) => `0 0 0 ${1 + idx}px ${colors[(c as any).__idx % colors.length]}`)
+          .join(', ');
+
+        parts.push(
+          <Box
+            component="span"
+            key={i}
+            sx={{
+              backgroundColor: colors[(covering[0] as any).__idx % colors.length],
+              boxShadow: shadows,
+              borderRadius: '4px',
+              position: 'relative',
+              cursor: 'pointer',
+            }}
+          >
+            <span>{segmentText}</span>
+            {covering.map((c) => (
+              <IconButton
+                key={c.id}
+                size="small"
+                onClick={() => setDetailAnnotation(c)}
+                sx={{ ml: 0.5, verticalAlign: 'middle' }}
+              >
+                <InfoOutlined fontSize="small" />
+              </IconButton>
+            ))}
+          </Box>
+        );
+      }
+    }
+
+    return <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{parts}</div>;
+  }, [answer, annotations, contentLength]);
 
   if (!question || !bank) {
     return (
@@ -536,10 +737,7 @@ export function QuestionPage() {
               </Button>
             ) : (
               <Box>
-                <Button size="small" startIcon={<Save />} onClick={async () => {
-                  if (isEditingQuestion) await handleSaveQuestion();
-                  if (isEditingAnswer) await handleSaveAnswer();
-                }} sx={{ mr: 1 }}>
+                <Button size="small" startIcon={<Save />} onClick={handleSaveQuestion} sx={{ mr: 1 }}>
                   保存
                 </Button>
                 <Button size="small" startIcon={<Cancel />} onClick={() => {
@@ -556,7 +754,7 @@ export function QuestionPage() {
           {(isEditingQuestion || isEditingAnswer) ? (
             <Box>
               <Box sx={{ mb: 4 }}>
-                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>题目：</Typography>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>题干：</Typography>
                 <TextField
                   fullWidth
                   multiline
@@ -566,6 +764,59 @@ export function QuestionPage() {
                   sx={{ '& textarea': { fontFamily: 'monospace', fontSize: 14 } }}
                 />
               </Box>
+
+              {/* 选项编辑（如果有选项） */}
+              {options.length > 0 && (
+                <Box sx={{ mb: 4 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>选项：</Typography>
+                  {options.map((option, index) => (
+                    <TextField
+                      key={index}
+                      fullWidth
+                      value={option}
+                      onChange={(e) => {
+                        const newOptions = [...options];
+                        newOptions[index] = e.target.value;
+                        setOptions(newOptions);
+                      }}
+                      sx={{ mb: 1, '& input': { fontFamily: 'monospace', fontSize: 14 } }}
+                    />
+                  ))}
+                </Box>
+              )}
+
+              {/* 图片上传和显示 */}
+              <Box sx={{ mb: 4 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>题目图片：</Typography>
+                  <Button
+                    size="small"
+                    startIcon={<ImageIcon />}
+                    onClick={handleUploadImage}
+                  >
+                    {imagePath ? '更换图片' : '上传图片'}
+                  </Button>
+                  {imagePath && (
+                    <Button
+                      size="small"
+                      color="error"
+                      onClick={handleRemoveImage}
+                    >
+                      移除图片
+                    </Button>
+                  )}
+                </Box>
+                {imageUrl && (
+                  <Paper sx={{ p: 2, maxWidth: 600 }}>
+                    <img
+                      src={imageUrl}
+                      alt="题目图片"
+                      style={{ maxWidth: '100%', height: 'auto' }}
+                    />
+                  </Paper>
+                )}
+              </Box>
+
               <Box>
                 <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold', color: 'primary.main' }}>答案与解析：</Typography>
                 <TextField
@@ -580,14 +831,60 @@ export function QuestionPage() {
               </Box>
             </Box>
           ) : (
-            /* 预览模式：统一显示带批注的完整内容 */
-            <Paper
-              ref={previewRef}
-              onContextMenu={handlePreviewContextMenu}
-              sx={{ p: 3, userSelect: 'text' }}
-            >
-              {renderedFullContent}
-            </Paper>
+            /* 预览模式：题目、图片、答案分成三个独立的组件 */
+            <Box>
+              {/* 题干部分 */}
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>题干：</Typography>
+                <Paper
+                  ref={contentRef}
+                  onContextMenu={handlePreviewContextMenu}
+                  sx={{ p: 3, userSelect: 'text' }}
+                >
+                  {renderedContent}
+                </Paper>
+              </Box>
+
+              {/* 选项部分（如果有） */}
+              {options.length > 0 && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>选项：</Typography>
+                  <Paper sx={{ p: 3 }}>
+                    {options.map((option, index) => (
+                      <Typography key={index} sx={{ mb: 0.5 }}>
+                        {option}
+                      </Typography>
+                    ))}
+                  </Paper>
+                </Box>
+              )}
+
+              {/* 图片部分（如果有） */}
+              {imageUrl && (
+                <Box sx={{ mb: 2 }}>
+                  <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold' }}>题目图片：</Typography>
+                  <Paper sx={{ p: 2, maxWidth: 600 }}>
+                    <img
+                      src={imageUrl}
+                      alt="题目图片"
+                      style={{ maxWidth: '100%', height: 'auto' }}
+                    />
+                  </Paper>
+                </Box>
+              )}
+
+              {/* 答案部分 */}
+              <Box>
+                <Typography variant="subtitle2" sx={{ mb: 1, fontWeight: 'bold', color: 'primary.main' }}>答案与解析：</Typography>
+                <Paper
+                  ref={previewRef}
+                  onContextMenu={handlePreviewContextMenu}
+                  sx={{ p: 3, userSelect: 'text' }}
+                >
+                  {renderedAnswer}
+                </Paper>
+              </Box>
+            </Box>
           )}
         </Box>
 

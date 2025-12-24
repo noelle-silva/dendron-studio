@@ -94,3 +94,25 @@ pub fn get_image_full_path(relative_path: &str) -> Result<String, PersistenceErr
     let full_path = path_resolver::resolve_path(relative_path)?;
     Ok(full_path.to_string_lossy().to_string())
 }
+
+/// 保存题目图片到本地
+///
+/// # 参数
+/// - `image_data`: 图片的二进制数据
+/// - `extension`: 文件扩展名（如 "jpg", "png"）
+///
+/// # 返回
+/// - 图片的相对路径（相对于 app_data 目录）
+pub fn save_question_image(image_data: &[u8], extension: &str) -> Result<String, PersistenceError> {
+    // 生成唯一文件名
+    let file_name = format!("{}.{}", Uuid::new_v4(), extension);
+
+    // 生成完整路径
+    let full_path = path_resolver::generate_file_path("question_images", &file_name)?;
+
+    // 保存文件
+    file_manager::write_file(&full_path, image_data)?;
+
+    // 返回相对路径
+    path_resolver::to_relative_path(&full_path)
+}

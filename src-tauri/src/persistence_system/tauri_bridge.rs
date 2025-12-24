@@ -853,3 +853,21 @@ pub fn delete_question_annotation(id: i64) -> Result<(), String> {
     question_bank_manager::delete_question_annotation(id)
         .map_err(|e| e.to_string())
 }
+
+/// 上传题目图片
+///
+/// # 参数
+/// - `image_data`: 图片的 base64 编码字符串
+/// - `extension`: 文件扩展名（如 "jpg", "png"）
+///
+/// # 返回
+/// - 图片的相对路径
+#[command]
+pub fn upload_question_image(image_data: String, extension: String) -> Result<String, String> {
+    // 解码 base64
+    let data = base64::engine::general_purpose::STANDARD.decode(&image_data)
+        .map_err(|e| format!("Failed to decode base64: {}", e))?;
+
+    crate::persistence_system::image_manager::save_question_image(&data, &extension)
+        .map_err(|e| e.to_string())
+}
