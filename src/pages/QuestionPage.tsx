@@ -45,7 +45,7 @@ interface TextSelection {
   end: number;
 }
 
-const DEFAULT_SYSTEM_PROMPT = '你是一名题目学习助手。请结合提供的题目内容和用户选中的片段，回答用户的问题，帮助理解题目。';
+const DEFAULT_SYSTEM_PROMPT = ''; // 默认为空
 const ANSWER_SEPARATOR = '\n\n=== 答案与解析 ===\n\n'; // 题目和答案的分隔符
 
 export function QuestionPage() {
@@ -365,7 +365,7 @@ export function QuestionPage() {
         const template = templates.find(t => t.id === currentDialogTemplateId);
         const systemPrompt = template?.content || DEFAULT_SYSTEM_PROMPT;
 
-        const userMessage = `完整内容：\n${fullContent}\n\n重点片段：\n${currentSelection.text}\n\n问题：\n${currentQuestion}`;
+        const userMessage = `完整内容：\n${fullContent}\n\n选中片段：\n${currentSelection.text}\n\n问题：\n${currentQuestion}`;
 
         const answerText = await sendDirectMessage(
           selectedProviderId,
@@ -633,6 +633,24 @@ export function QuestionPage() {
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             选中的文本: "{activeSelection?.text}"
           </Typography>
+
+          <FormControl fullWidth sx={{ mb: 2 }}>
+            <InputLabel>系统提示词模板（可选）</InputLabel>
+            <Select
+              value={dialogTemplateId || ''}
+              onChange={(e) => setDialogTemplateId(e.target.value ? Number(e.target.value) : null)}
+              label="系统提示词模板（可选）"
+            >
+              <MenuItem value="">
+                <em>不使用模板</em>
+              </MenuItem>
+              {templates.map((tpl) => (
+                <MenuItem key={tpl.id} value={tpl.id}>
+                  {tpl.name}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
 
           <FormControl fullWidth sx={{ mb: 2 }}>
             <InputLabel>AI 供应商</InputLabel>
