@@ -283,9 +283,57 @@ export function QuestionPage() {
   }
 
   function openQuestionDialog(templateId: number | null) {
-    setDialogTemplateId(templateId);
-    setQuestionDialogOpen(true);
+    if (templateId !== null) {
+      // 使用模板直接发送，不打开对话框
+      handleSendWithTemplate(templateId);
+    } else {
+      // 打开对话框让用户自定义提问
+      setDialogTemplateId(null);
+      setQuestionDialogOpen(true);
+    }
     setContextMenu(null);
+  }
+
+  async function handleSendWithTemplate(templateId: number) {
+    if (!question || !activeSelection) return;
+
+    if (!selectedProviderId || !selectedModel) {
+      alert('请选择AI供应商和模型');
+      return;
+    }
+
+    const template = templates.find(t => t.id === templateId);
+    if (!template) return;
+
+    // 异步处理，不阻塞UI
+    (async () => {
+      try {
+        const systemPrompt = template.content;
+        const userQuestion = activeSelection.text; // 使用选中的文本作为问题
+        const userMessage = `完整内容：\n${fullContent}\n\n选中片段：\n${activeSelection.text}`;
+
+        const answerText = await sendDirectMessage(
+          selectedProviderId,
+          selectedModel,
+          systemPrompt,
+          userMessage
+        );
+
+        await questionBankClient.createQuestionAnnotation({
+          question_id: question.id,
+          selection_text: activeSelection.text,
+          selection_start: activeSelection.start,
+          selection_end: activeSelection.end,
+          question: userQuestion,
+          answer: answerText,
+        });
+
+        await loadAnnotations(question.id);
+      } catch (error) {
+        console.error('发送失败:', error);
+        alert(`发送失败: ${error}`);
+      }
+    })();
   }
 
   async function handleSendQuestion() {
@@ -299,41 +347,48 @@ export function QuestionPage() {
       return;
     }
 
-    setIsSending(true);
+    // 立即关闭窗口，异步处理
+    setQuestionDialogOpen(false);
+    setIsSending(false);
+    const currentQuestion = questionText;
+    const currentSelection = activeSelection;
+    const currentDialogTemplateId = dialogTemplateId;
 
-    try {
-      const template = templates.find(t => t.id === dialogTemplateId);
-      const systemPrompt = template?.content || DEFAULT_SYSTEM_PROMPT;
+    // 清空输入
+    setQuestionText('');
+    setDialogTemplateId(null);
+    setActiveSelection(null);
 
-      const userMessage = `完整内容：\n${fullContent}\n\n重点片段：\n${activeSelection.text}\n\n问题：\n${questionText}`;
+    // 异步处理
+    (async () => {
+      try {
+        const template = templates.find(t => t.id === currentDialogTemplateId);
+        const systemPrompt = template?.content || DEFAULT_SYSTEM_PROMPT;
 
-      const answerText = await sendDirectMessage(
-        selectedProviderId,
-        selectedModel,
-        systemPrompt,
-        userMessage
-      );
+        const userMessage = `完整内容：\n${fullContent}\n\n重点片段：\n${currentSelection.text}\n\n问题：\n${currentQuestion}`;
 
-      await questionBankClient.createQuestionAnnotation({
-        question_id: question.id,
-        selection_text: activeSelection.text,
-        selection_start: activeSelection.start,
-        selection_end: activeSelection.end,
-        question: questionText,
-        answer: answerText,
-      });
+        const answerText = await sendDirectMessage(
+          selectedProviderId,
+          selectedModel,
+          systemPrompt,
+          userMessage
+        );
 
-      await loadAnnotations(question.id);
-      setQuestionDialogOpen(false);
-      setQuestionText('');
-      setDialogTemplateId(null);
-      setActiveSelection(null);
-    } catch (error) {
-      console.error('发送失败:', error);
-      alert(`发送失败: ${error}`);
-    } finally {
-      setIsSending(false);
-    }
+        await questionBankClient.createQuestionAnnotation({
+          question_id: question.id,
+          selection_text: currentSelection.text,
+          selection_start: currentSelection.start,
+          selection_end: currentSelection.end,
+          question: currentQuestion,
+          answer: answerText,
+        });
+
+        await loadAnnotations(question.id);
+      } catch (error) {
+        console.error('发送失败:', error);
+        alert(`发送失败: ${error}`);
+      }
+    })();
   }
 
   async function handleDeleteAnnotation(annotation: QuestionAnnotation) {
@@ -620,8 +675,8 @@ export function QuestionPage() {
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setQuestionDialogOpen(false)}>取消</Button>
-          <Button variant="contained" onClick={handleSendQuestion} disabled={isSending}>
-            {isSending ? <CircularProgress size={20} /> : '发送'}
+          <Button variant="contained" onClick={handleSendQuestion}>
+            发送
           </Button>
         </DialogActions>
       </Dialog>
