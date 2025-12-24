@@ -37,6 +37,7 @@ import type { Question, QuestionAnnotation, QuestionBank } from '@/ui_system/mod
 import type { Template, Provider } from '@/ui_system/modules/persistence_client';
 import { getModels, sendDirectMessage } from '@/ui_system/modules/request_client/chat';
 import { navigateTo } from '@/ui_system/modules/router_module';
+import { MessageContent } from '@/components/chat/MessageContent';
 
 interface TextSelection {
   text: string;
@@ -454,9 +455,11 @@ export function QuestionPage() {
           <Box>
             <Typography variant="h6" sx={{ mb: 2, color: 'primary.main' }}>答案与解析</Typography>
             <Paper sx={{ p: 3, bgcolor: 'background.default' }}>
-              <Typography component="div" sx={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>
-                {answer || '暂无答案'}
-              </Typography>
+              {answer ? (
+                <MessageContent content={answer} />
+              ) : (
+                <Typography color="text.secondary">暂无答案</Typography>
+              )}
             </Paper>
           </Box>
         </Box>
@@ -592,9 +595,9 @@ export function QuestionPage() {
               <Typography variant="subtitle2" gutterBottom>
                 回答:
               </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                {detailAnnotation.answer}
-              </Typography>
+              <Box sx={{ '& > *': { mb: 0 } }}>
+                <MessageContent content={detailAnnotation.answer} />
+              </Box>
             </>
           )}
         </DialogContent>
