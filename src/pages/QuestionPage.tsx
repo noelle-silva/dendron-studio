@@ -417,7 +417,7 @@ export function QuestionPage() {
       }
     }
 
-    return <div>{parts}</div>;
+    return <div style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{parts}</div>;
   }, [fullContent, annotations]);
 
   if (!question || !bank) {
@@ -649,9 +649,9 @@ export function QuestionPage() {
               <Typography variant="subtitle2" gutterBottom>
                 回答:
               </Typography>
-              <Typography variant="body2" sx={{ whiteSpace: 'pre-wrap' }}>
-                {detailAnnotation.answer}
-              </Typography>
+              <Box sx={{ '& > *': { mb: 0 } }}>
+                <MessageContent content={detailAnnotation.answer} />
+              </Box>
             </>
           )}
         </DialogContent>
