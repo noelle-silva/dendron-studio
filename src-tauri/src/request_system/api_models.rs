@@ -72,3 +72,27 @@ pub struct ModelsResponse {
 pub struct Model {
     pub id: String,
 }
+
+// ============= 对外接口使用的简化结构 =============
+
+/// 发送聊天请求需要的配置
+/// 这是 request_system 对外暴露的配置结构，不依赖 persistence_system
+#[derive(Debug, Clone)]
+pub struct ChatConfig {
+    pub api_key: String,
+    pub base_url: String,
+    pub model: String,
+    pub system_prompt: String,
+    pub temperature: Option<f32>,
+    pub max_tokens: Option<i32>,
+    pub top_p: Option<f32>,
+    pub top_k: Option<i32>,
+}
+
+/// 简化的聊天消息结构（给外部调用方使用）
+#[derive(Debug, Clone)]
+pub struct SimpleChatMessage {
+    pub role: String,           // "user" / "assistant"
+    pub content: String,
+    pub image_paths: Option<Vec<String>>,
+}

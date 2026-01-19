@@ -15,6 +15,7 @@ pub mod image_manager;
 pub mod keyboard_shortcuts_manager;
 pub mod article_manager;
 pub mod question_bank_manager;
+pub mod ai_config_manager;
 pub mod tauri_bridge;
 
 // 重导出常用类型
