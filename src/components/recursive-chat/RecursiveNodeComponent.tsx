@@ -3,8 +3,7 @@ import { useDispatch, useSelector, shallowEqual } from 'react-redux';
 import { Handle, Position } from 'reactflow';
 import { Box, Paper, Typography, Avatar, IconButton, Chip, Menu, MenuItem, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Button } from '@mui/material';
 import { Person as PersonIcon, SmartToy as BotIcon, ExpandMore, ExpandLess, Delete as DeleteIcon } from '@mui/icons-material';
-import { invoke } from '@tauri-apps/api/core';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { invoke, convertFileSrc, Commands } from '@/ui_system/services/tauri';
 import { updateNodeSize, updateNodeExpanded, deleteNodeCascade, deleteNodeKeepChildren } from '@/store/recursiveChatSlice';
 import type { RootState } from '@/ui_system/modules/store_module/store';
 import { MessageContent } from '@/components/chat/MessageContent';
@@ -197,7 +196,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
 
     // 更新数据库
     try {
-      await invoke('update_recursive_node_expanded', {
+      await invoke(Commands.updateRecursiveNodeExpanded, {
         nodeId: node.id,
         expanded: newExpanded
       });
@@ -247,7 +246,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
 
     try {
       // 调用后端 API
-      await invoke('delete_recursive_node', {
+      await invoke(Commands.deleteRecursiveNode, {
         nodeId: node.id,
       });
 
@@ -265,7 +264,7 @@ export const RecursiveNodeComponent = memo(({ data }: RecursiveNodeComponentProp
 
     try {
       // 调用后端 API
-      await invoke('delete_recursive_node_keep_children', {
+      await invoke(Commands.deleteRecursiveNodeKeepChildren, {
         nodeId: node.id,
       });
 

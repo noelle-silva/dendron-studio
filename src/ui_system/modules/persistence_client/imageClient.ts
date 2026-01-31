@@ -1,4 +1,4 @@
-import { invoke } from '@/ui_system/services/tauri';
+import { invoke, Commands } from '@/ui_system/services/tauri';
 
 /**
  * 上传聊天图片
@@ -7,7 +7,7 @@ import { invoke } from '@/ui_system/services/tauri';
  * @returns 图片的相对路径
  */
 export async function uploadChatImage(imageData: string, extension: string): Promise<string> {
-  return invoke<string>('upload_chat_image', { imageData, extension });
+  return invoke<string>(Commands.uploadChatImage, { imageData, extension });
 }
 
 /**
@@ -17,7 +17,7 @@ export async function uploadChatImage(imageData: string, extension: string): Pro
  * @returns 图片的相对路径
  */
 export async function uploadAvatar(imageData: string, extension: string): Promise<string> {
-  return invoke<string>('upload_avatar', { imageData, extension });
+  return invoke<string>(Commands.uploadAvatar, { imageData, extension });
 }
 
 /**
@@ -26,7 +26,7 @@ export async function uploadAvatar(imageData: string, extension: string): Promis
  * @returns 图片的绝对路径
  */
 export async function getImagePath(relativePath: string): Promise<string> {
-  return invoke<string>('get_image_path', { relativePath });
+  return invoke<string>(Commands.getImagePath, { relativePath });
 }
 
 /**
@@ -34,7 +34,7 @@ export async function getImagePath(relativePath: string): Promise<string> {
  * @param relativePath 图片的相对路径
  */
 export async function deleteChatImage(relativePath: string): Promise<void> {
-  return invoke('delete_chat_image', { relativePath });
+  return invoke(Commands.deleteChatImage, { relativePath });
 }
 
 /**

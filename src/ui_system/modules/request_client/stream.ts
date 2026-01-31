@@ -1,4 +1,4 @@
-import { invoke, listen } from '@/ui_system/services/tauri';
+import { invoke, listen, Commands, Events } from '@/ui_system/services/tauri';
 import type { SendOptions } from './types';
 
 export async function sendMessageStream(
@@ -9,18 +9,18 @@ export async function sendMessageStream(
   _options?: SendOptions
 ): Promise<void> {
   // 监听流式响应事件
-  const unlistenChunk = await listen<string>('message-chunk', (payload) => {
+  const unlistenChunk = await listen<string>(Events.messageChunk, (payload) => {
     onChunk(payload);
   });
 
-  const unlistenComplete = await listen('message-complete', () => {
+  const unlistenComplete = await listen(Events.messageComplete, () => {
     unlistenChunk();
     unlistenComplete();
     unlistenError();
     onComplete?.();
   });
 
-  const unlistenError = await listen<string>('message-error', (payload) => {
+  const unlistenError = await listen<string>(Events.messageError, (payload) => {
     unlistenChunk();
     unlistenComplete();
     unlistenError();
@@ -28,7 +28,7 @@ export async function sendMessageStream(
   });
 
   try {
-    await invoke('send_chat_message_stream', {
+    await invoke(Commands.sendChatMessageStream, {
       roleId,
       userMessage: message,
     });

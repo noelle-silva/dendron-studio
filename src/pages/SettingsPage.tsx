@@ -5,7 +5,7 @@ import { Clear as ClearIcon } from '@mui/icons-material';
 import { useTheme, DEFAULT_COLOR_PRESET } from '@/ui_system/modules/theme_module';
 import type { ThemeMode, ColorPreset } from '@/ui_system/modules/theme_module';
 import { useLocalStorage } from '@/ui_system/hooks';
-import { invoke } from '@tauri-apps/api/core';
+import { invoke, Commands } from '@/ui_system/services/tauri';
 import type { RootState } from '@/ui_system/modules/store_module';
 import { loadShortcuts, updateShortcut } from '@/store/keyboardShortcutsSlice';
 import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
@@ -182,7 +182,7 @@ export function SettingsPage() {
 
     try {
       // 检查是否与其他操作冲突
-      const isUsed = await invoke<boolean>('is_key_combination_used', {
+      const isUsed = await invoke<boolean>(Commands.isKeyCombinationUsed, {
         keyCombination: capturedKey,
         excludeAction: editingAction,
       });
@@ -193,7 +193,7 @@ export function SettingsPage() {
       }
 
       // 更新到数据库
-      await invoke('update_keyboard_shortcut', {
+      await invoke(Commands.updateKeyboardShortcut, {
         action: editingAction,
         keyCombination: capturedKey,
       });
@@ -214,7 +214,7 @@ export function SettingsPage() {
   // 清除快捷键
   const clearShortcut = async (action: string) => {
     try {
-      await invoke('update_keyboard_shortcut', {
+      await invoke(Commands.updateKeyboardShortcut, {
         action,
         keyCombination: null,
       });

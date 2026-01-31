@@ -2,6 +2,7 @@ import { Box, IconButton } from '@mui/material';
 import { Close } from '@mui/icons-material';
 import { useEffect, useState } from 'react';
 import { imageClient } from '@/ui_system/modules/persistence_client';
+import { convertFileSrc } from '@/ui_system/services/tauri';
 
 interface ImagePreviewProps {
   relativePath: string;
@@ -23,7 +24,6 @@ export function ImagePreview({ relativePath, onRemove, removable = false, maxWid
     try {
       const fullPath = await imageClient.getImagePath(relativePath);
       // 使用 convertFileSrc 将文件路径转换为可访问的 URL
-      const { convertFileSrc } = await import('@tauri-apps/api/core');
       const url = convertFileSrc(fullPath);
       setImagePath(url);
     } catch (err) {

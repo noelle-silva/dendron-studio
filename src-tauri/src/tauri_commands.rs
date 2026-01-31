@@ -1,0 +1,100 @@
+use crate::{persistence_system, request_system};
+use tauri::ipc::Invoke;
+
+pub fn invoke_handler() -> impl Fn(Invoke) -> bool + Send + Sync + 'static {
+    tauri::generate_handler![
+        // 基础数据库操作
+        persistence_system::tauri_bridge::db_read,
+        persistence_system::tauri_bridge::db_create,
+        persistence_system::tauri_bridge::db_update,
+        persistence_system::tauri_bridge::db_delete,
+        // 基础文件操作
+        persistence_system::tauri_bridge::file_write,
+        persistence_system::tauri_bridge::file_read,
+        persistence_system::tauri_bridge::file_delete,
+        // AI 提供商管理
+        persistence_system::tauri_bridge::create_ai_provider,
+        persistence_system::tauri_bridge::get_ai_providers,
+        persistence_system::tauri_bridge::update_ai_provider,
+        persistence_system::tauri_bridge::delete_ai_provider,
+        // AI 角色管理
+        persistence_system::tauri_bridge::create_ai_role,
+        persistence_system::tauri_bridge::get_ai_roles,
+        persistence_system::tauri_bridge::get_ai_role,
+        persistence_system::tauri_bridge::update_ai_role,
+        persistence_system::tauri_bridge::delete_ai_role,
+        // AI 聊天管理
+        persistence_system::tauri_bridge::create_conversation,
+        persistence_system::tauri_bridge::get_conversations_by_role,
+        persistence_system::tauri_bridge::get_conversation,
+        persistence_system::tauri_bridge::update_conversation_title,
+        persistence_system::tauri_bridge::delete_conversation,
+        persistence_system::tauri_bridge::get_messages,
+        persistence_system::tauri_bridge::upload_chat_image,
+        persistence_system::tauri_bridge::upload_avatar,
+        persistence_system::tauri_bridge::get_image_path,
+        persistence_system::tauri_bridge::delete_chat_image,
+        // 递归聊天管理
+        persistence_system::tauri_bridge::create_recursive_conversation,
+        persistence_system::tauri_bridge::get_all_recursive_conversations,
+        persistence_system::tauri_bridge::get_recursive_conversation,
+        persistence_system::tauri_bridge::update_recursive_conversation_title,
+        persistence_system::tauri_bridge::delete_recursive_conversation,
+        persistence_system::tauri_bridge::create_recursive_node,
+        persistence_system::tauri_bridge::get_recursive_nodes,
+        persistence_system::tauri_bridge::get_recursive_node,
+        persistence_system::tauri_bridge::update_recursive_node_content,
+        persistence_system::tauri_bridge::update_recursive_node_expanded,
+        persistence_system::tauri_bridge::delete_recursive_node,
+        persistence_system::tauri_bridge::delete_recursive_node_keep_children,
+        // 快捷键配置管理
+        persistence_system::tauri_bridge::get_all_keyboard_shortcuts,
+        persistence_system::tauri_bridge::update_keyboard_shortcut,
+        persistence_system::tauri_bridge::is_key_combination_used,
+        // 提示词模板管理
+        persistence_system::tauri_bridge::get_prompt_templates,
+        persistence_system::tauri_bridge::create_prompt_template,
+        persistence_system::tauri_bridge::update_prompt_template,
+        persistence_system::tauri_bridge::delete_prompt_template,
+        // 工具页面管理
+        persistence_system::tauri_bridge::get_tool_pages,
+        persistence_system::tauri_bridge::create_tool_page,
+        persistence_system::tauri_bridge::update_tool_page,
+        persistence_system::tauri_bridge::delete_tool_page,
+        // 文章与批注管理
+        persistence_system::tauri_bridge::create_article,
+        persistence_system::tauri_bridge::get_articles,
+        persistence_system::tauri_bridge::get_article,
+        persistence_system::tauri_bridge::update_article,
+        persistence_system::tauri_bridge::delete_article,
+        persistence_system::tauri_bridge::create_annotation,
+        persistence_system::tauri_bridge::get_annotations,
+        persistence_system::tauri_bridge::delete_annotation,
+        // 题库与题目管理
+        persistence_system::tauri_bridge::create_question_bank,
+        persistence_system::tauri_bridge::get_question_banks,
+        persistence_system::tauri_bridge::get_question_bank,
+        persistence_system::tauri_bridge::update_question_bank,
+        persistence_system::tauri_bridge::delete_question_bank,
+        persistence_system::tauri_bridge::import_question_bank_from_json,
+        persistence_system::tauri_bridge::create_question,
+        persistence_system::tauri_bridge::get_questions,
+        persistence_system::tauri_bridge::get_question,
+        persistence_system::tauri_bridge::update_question,
+        persistence_system::tauri_bridge::delete_question,
+        persistence_system::tauri_bridge::create_question_annotation,
+        persistence_system::tauri_bridge::get_question_annotations,
+        persistence_system::tauri_bridge::delete_question_annotation,
+        persistence_system::tauri_bridge::upload_question_image,
+        // request_system 的 Commands
+        request_system::tauri_bridge::send_chat_message,
+        request_system::tauri_bridge::send_chat_message_stream,
+        request_system::tauri_bridge::send_conversation_message,
+        request_system::tauri_bridge::send_conversation_message_stream,
+        request_system::tauri_bridge::send_recursive_node_message,
+        request_system::tauri_bridge::send_recursive_node_message_stream,
+        request_system::tauri_bridge::get_available_models,
+        request_system::tauri_bridge::send_direct_message,
+        request_system::tauri_bridge::send_direct_message_stream,
+    ]
+}

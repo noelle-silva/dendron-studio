@@ -1,7 +1,7 @@
 import { AppBar as MuiAppBar, Toolbar, Typography, IconButton, Box } from '@mui/material';
 import { Brightness4, Brightness7, Minimize, CropSquare, Close } from '@mui/icons-material';
 import { useTheme } from '@/ui_system/modules/theme_module';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow } from '@/ui_system/services/tauri';
 
 export function AppTopBar() {
   const { mode, toggleTheme } = useTheme();

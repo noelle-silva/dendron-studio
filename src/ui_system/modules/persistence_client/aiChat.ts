@@ -1,6 +1,6 @@
 // AI 聊天管理客户端
 
-import { invoke } from '../../services/tauri';
+import { invoke, Commands } from '../../services/tauri';
 import type { Conversation, Message } from './chatTypes';
 
 /**
@@ -10,7 +10,7 @@ export async function createConversation(
   roleId: number,
   title?: string
 ): Promise<number> {
-  return invoke<number>('create_conversation', {
+  return invoke<number>(Commands.createConversation, {
     roleId,
     title: title || null,
   });
@@ -22,7 +22,7 @@ export async function createConversation(
 export async function getConversationsByRole(
   roleId: number
 ): Promise<Conversation[]> {
-  return invoke<Conversation[]>('get_conversations_by_role', {
+  return invoke<Conversation[]>(Commands.getConversationsByRole, {
     roleId,
   });
 }
@@ -33,7 +33,7 @@ export async function getConversationsByRole(
 export async function getConversation(
   conversationId: number
 ): Promise<Conversation> {
-  return invoke<Conversation>('get_conversation', {
+  return invoke<Conversation>(Commands.getConversation, {
     conversationId,
   });
 }
@@ -45,7 +45,7 @@ export async function updateConversationTitle(
   conversationId: number,
   title: string
 ): Promise<void> {
-  return invoke('update_conversation_title', {
+  return invoke(Commands.updateConversationTitle, {
     conversationId,
     title,
   });
@@ -57,7 +57,7 @@ export async function updateConversationTitle(
 export async function deleteConversation(
   conversationId: number
 ): Promise<void> {
-  return invoke('delete_conversation', {
+  return invoke(Commands.deleteConversation, {
     conversationId,
   });
 }
@@ -68,7 +68,7 @@ export async function deleteConversation(
 export async function getMessages(
   conversationId: number
 ): Promise<Message[]> {
-  return invoke<Message[]>('get_messages', {
+  return invoke<Message[]>(Commands.getMessages, {
     conversationId,
   });
 }

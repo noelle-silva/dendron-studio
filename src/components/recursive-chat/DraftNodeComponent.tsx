@@ -3,8 +3,7 @@ import { useDispatch, useSelector, shallowEqual } from 'react-redux';
 import { Handle, Position } from 'reactflow';
 import { Box, Paper, TextField, Button, MenuItem, Select, FormControl, InputLabel, CircularProgress } from '@mui/material';
 import { Send as SendIcon, Close as CloseIcon } from '@mui/icons-material';
-import { invoke } from '@tauri-apps/api/core';
-import { listen } from '@tauri-apps/api/event';
+import { invoke, listen, Commands, Events } from '@/ui_system/services/tauri';
 import type { RootState } from '@/ui_system/modules/store_module';
 import { deleteNode, setSelectedNode, updateNodeSize, updateNodeContent, setNodeStreaming, markNodeStreamingComplete } from '@/store/recursiveChatSlice';
 import { sendRecursiveNodeMessageStream, getModels } from '@/ui_system/modules/request_client/chat';
@@ -164,19 +163,19 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
       // 如果没有会话ID，先创建会话
       if (!conversationId) {
-        conversationId = await invoke<number>('create_recursive_conversation', {
+        conversationId = await invoke<number>(Commands.createRecursiveConversation, {
           title: userContent.slice(0, 30),
         });
 
         // 重新从数据库加载会话列表
-        const convs = await invoke('get_all_recursive_conversations');
+        const convs = await invoke(Commands.getAllRecursiveConversations);
         dispatch({ type: 'recursiveChat/loadConversations', payload: convs });
         dispatch({ type: 'recursiveChat/setCurrentConversation', payload: conversationId });
       }
 
       // 创建用户节点并保存到数据库
       const userNodeId = crypto.randomUUID();
-      await invoke('create_recursive_node', {
+      await invoke(Commands.createRecursiveNode, {
         id: userNodeId,
         conversationId: conversationId,
         parentId: currentNode.parent_id, // 使用保存的节点引用
@@ -189,7 +188,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
 
       // 创建AI节点（内容初始为"思考中..."）
       const aiNodeId = crypto.randomUUID();
-      await invoke('create_recursive_node', {
+      await invoke(Commands.createRecursiveNode, {
         id: aiNodeId,
         conversationId: conversationId,
         parentId: userNodeId, // AI节点的父节点是用户节点
@@ -201,7 +200,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       });
 
       // 重新加载节点，显示用户节点和AI占位节点
-      const nodesList = await invoke('get_recursive_nodes', {
+      const nodesList = await invoke(Commands.getRecursiveNodes, {
         conversationId: conversationId,
       });
       dispatch({ type: 'recursiveChat/loadNodes', payload: nodesList });
@@ -219,9 +218,9 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
       // 标记开始流式传输
       dispatch(setNodeStreaming({ id: aiNodeId, isStreaming: true }));
 
-      const unlistenChunk = await listen<{ node_id: string; chunk: string }>('recursive-message-chunk', (event) => {
-        if (event.payload.node_id !== userNodeId) return;
-        streamingContent += event.payload.chunk;
+      const unlistenChunk = await listen<{ node_id: string; chunk: string }>(Events.recursiveMessageChunk, (payload) => {
+        if (payload.node_id !== userNodeId) return;
+        streamingContent += payload.chunk;
 
         // 节流更新：每 150ms 更新一次（平衡性能和实时性）
         if (updateTimer) {
@@ -237,23 +236,23 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         }, 150);
       });
 
-      const unlistenComplete = await listen<{ node_id: string; content: string }>('recursive-message-complete', async (event) => {
-        if (event.payload.node_id !== userNodeId) return;
+      const unlistenComplete = await listen<{ node_id: string; content: string }>(Events.recursiveMessageComplete, async (payload) => {
+        if (payload.node_id !== userNodeId) return;
         // 清理定时器
         if (updateTimer) {
           clearTimeout(updateTimer);
         }
 
         // 更新数据库中的AI节点内容
-        await invoke('update_recursive_node_content', {
+        await invoke(Commands.updateRecursiveNodeContent, {
           nodeId: aiNodeId,
-          content: event.payload.content,
+          content: payload.content,
         });
 
         // 确保Redux状态是最终内容
         dispatch(updateNodeContent({
           id: aiNodeId,
-          content: event.payload.content,
+          content: payload.content,
         }));
 
         // 标记流式传输完成（触发布局重算）
@@ -267,12 +266,12 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         setIsSending(false);
       });
 
-      const unlistenError = await listen<{ node_id: string; error: string }>('recursive-message-error', async (event) => {
-        if (event.payload.node_id !== userNodeId) return;
-        const errorContent = `错误: ${event.payload.error}`;
+      const unlistenError = await listen<{ node_id: string; error: string }>(Events.recursiveMessageError, async (payload) => {
+        if (payload.node_id !== userNodeId) return;
+        const errorContent = `错误: ${payload.error}`;
 
         // 更新AI节点为错误内容
-        await invoke('update_recursive_node_content', {
+        await invoke(Commands.updateRecursiveNodeContent, {
           nodeId: aiNodeId,
           content: errorContent,
         });
@@ -288,7 +287,7 @@ export const DraftNodeComponent = memo(({ data }: DraftNodeComponentProps) => {
         unlistenError();
 
         setIsSending(false);
-        toast.error(`AI请求失败: ${event.payload.error}`);
+        toast.error(`AI请求失败: ${payload.error}`);
       });
 
       // 发送流式请求

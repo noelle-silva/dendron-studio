@@ -1,4 +1,4 @@
-import { invoke } from '@/ui_system/services/tauri';
+import { invoke, Commands } from '@/ui_system/services/tauri';
 import type { Article, ArticleData, Annotation, AnnotationData } from './articleTypes';
 
 function mapArticle(raw: any): Article {
@@ -27,24 +27,24 @@ function mapAnnotation(raw: any): Annotation {
 
 export const articleClient = {
   async getArticles(): Promise<Article[]> {
-    const raw = await invoke<any[]>('get_articles', {});
+    const raw = await invoke<any[]>(Commands.getArticles, {});
     return raw.map(mapArticle);
   },
 
   async getArticle(id: number): Promise<Article> {
-    const raw = await invoke<any>('get_article', { id });
+    const raw = await invoke<any>(Commands.getArticle, { id });
     return mapArticle(raw);
   },
 
   async createArticle(data: ArticleData): Promise<number> {
-    return invoke<number>('create_article', {
+    return invoke<number>(Commands.createArticle, {
       title: data.title,
       content: data.content,
     });
   },
 
   async updateArticle(id: number, data: Partial<ArticleData>): Promise<void> {
-    return invoke<void>('update_article', {
+    return invoke<void>(Commands.updateArticle, {
       id,
       title: data.title,
       content: data.content,
@@ -52,11 +52,11 @@ export const articleClient = {
   },
 
   async deleteArticle(id: number): Promise<void> {
-    return invoke<void>('delete_article', { id });
+    return invoke<void>(Commands.deleteArticle, { id });
   },
 
   async createAnnotation(data: AnnotationData): Promise<number> {
-    return invoke<number>('create_annotation', {
+    return invoke<number>(Commands.createAnnotation, {
       articleId: data.article_id,
       selectionText: data.selection_text,
       selectionStart: data.selection_start,
@@ -67,11 +67,11 @@ export const articleClient = {
   },
 
   async getAnnotations(articleId: number): Promise<Annotation[]> {
-    const raw = await invoke<any[]>('get_annotations', { articleId });
+    const raw = await invoke<any[]>(Commands.getAnnotations, { articleId });
     return raw.map(mapAnnotation);
   },
 
   async deleteAnnotation(id: number): Promise<void> {
-    return invoke<void>('delete_annotation', { id });
+    return invoke<void>(Commands.deleteAnnotation, { id });
   },
 };

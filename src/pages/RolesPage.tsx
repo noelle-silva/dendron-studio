@@ -30,7 +30,7 @@ import { PageContainer } from '@/ui_system/modules/layout_module';
 import { aiConfig, imageClient } from '@/ui_system/modules/persistence_client';
 import { getModels } from '@/ui_system/modules/request_client';
 import type { Role, RoleData, Provider } from '@/ui_system/modules/persistence_client/types';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc } from '@/ui_system/services/tauri';
 import { useNotification } from '@/ui_system/modules/notification_module';
 
 export function RolesPage() {

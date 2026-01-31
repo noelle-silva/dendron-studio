@@ -4,16 +4,16 @@
 import { useState, useEffect, useRef } from 'react';
 import { Box, TextField, Button, Paper, Typography, IconButton, Drawer, List, ListItemButton, ListItemText, Select, MenuItem, FormControl, Switch, FormControlLabel, Menu, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions, Avatar } from '@mui/material';
 import { Send, ChevronLeft, ChevronRight, Add, AttachFile, Delete, ContentCopy, ErrorOutline } from '@mui/icons-material';
-import { listen } from '@/ui_system/services/tauri';
+import { convertFileSrc } from '@/ui_system/services/tauri';
 import { aiConfig, aiChat, imageClient } from '@/ui_system/modules/persistence_client';
 import { sendConversationMessage, sendConversationMessageStream } from '@/ui_system/modules/request_client/chat';
 import type { Role, Conversation, Message } from '@/ui_system/modules/persistence_client';
 import { ImagePreview } from '@/components/ImagePreview';
 import { MessageContent } from '@/components/chat/MessageContent';
 import '@/components/chat/MessageContent.css';
-import { convertFileSrc } from '@tauri-apps/api/core';
 import { useLocalStorage } from '@/ui_system/hooks';
 import { useNotification } from '@/ui_system/modules/notification_module';
+import { listenMessageStream } from './simple-chat/listenMessageStream';
 
 export function SimpleChatPage() {
   const { toast } = useNotification();
@@ -209,15 +209,15 @@ export function SimpleChatPage() {
         streamingTextRef.current = ''; // 清空 ref
 
         // 设置一次性监听器来处理这次请求
-        const unlistenChunk = await listen<string>('message-chunk', (chunk) => {
-          setStreamingText(prev => {
-            const newText = prev + chunk;
-            streamingTextRef.current = newText; // 同步更新 ref
-            return newText;
-          });
-        });
-
-        const unlistenComplete = await listen('message-complete', async () => {
+        const disposeStream = await listenMessageStream({
+          onChunk: (chunk) => {
+            setStreamingText(prev => {
+              const newText = prev + chunk;
+              streamingTextRef.current = newText; // 同步更新 ref
+              return newText;
+            });
+          },
+          onComplete: async () => {
           console.log('Stream complete');
           // 使用 ref 获取最新的 streamingText
           const finalText = streamingTextRef.current;
@@ -235,13 +235,8 @@ export function SimpleChatPage() {
           setIsStreaming(false);
           setStreamingText('');
           streamingTextRef.current = '';
-          // 清理所有监听器
-          unlistenChunk();
-          unlistenComplete();
-          unlistenError();
-        });
-
-        const unlistenError = await listen<string>('message-error', (error) => {
+          },
+          onError: (error) => {
           console.error('Stream error:', error);
           // 添加错误消息到界面
           const errorMessage: Message = {
@@ -256,14 +251,16 @@ export function SimpleChatPage() {
           setIsStreaming(false);
           setStreamingText('');
           streamingTextRef.current = '';
-          // 清理所有监听器
-          unlistenChunk();
-          unlistenComplete();
-          unlistenError();
+          },
         });
 
         // 发送流式请求
-        await sendConversationMessageStream(conversationId, text, imagePaths);
+        try {
+          await sendConversationMessageStream(conversationId, text, imagePaths);
+        } catch (error) {
+          disposeStream();
+          throw error;
+        }
       } else {
         // 非流式模式
         setIsStreaming(true);

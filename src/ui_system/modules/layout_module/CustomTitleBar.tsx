@@ -1,5 +1,5 @@
 import React from 'react';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import { getCurrentWindow } from '@/ui_system/services/tauri';
 import './CustomTitleBar.css';
 
 const CustomTitleBar: React.FC = () => {

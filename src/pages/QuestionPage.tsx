@@ -42,7 +42,7 @@ import { getModels, sendDirectMessage } from '@/ui_system/modules/request_client
 import { navigateTo } from '@/ui_system/modules/router_module';
 import { MessageContent } from '@/components/chat/MessageContent';
 import { useNotification } from '@/ui_system/modules/notification_module';
-import { convertFileSrc } from '@tauri-apps/api/core';
+import { convertFileSrc } from '@/ui_system/services/tauri';
 
 interface TextSelection {
   text: string;

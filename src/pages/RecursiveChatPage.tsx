@@ -14,7 +14,6 @@ import ReactFlow, {
   NodeTypes,
 } from 'reactflow';
 import 'reactflow/dist/style.css';
-import { invoke } from '@tauri-apps/api/core';
 import type { RootState } from '@/ui_system/modules/store_module';
 import {
   loadConversations,
@@ -28,7 +27,7 @@ import {
   toggleRightSidebar,
   focusDraftInput,
 } from '@/store/recursiveChatSlice';
-import type { RecursiveNode, RecursiveConversation } from '@/store/recursiveChatSlice';
+import type { RecursiveNode } from '@/store/recursiveChatSlice';
 import { RecursiveNodeComponent } from '@/components/recursive-chat/RecursiveNodeComponent';
 import { DraftNodeComponent } from '@/components/recursive-chat/DraftNodeComponent';
 import { ContextPathViewer } from '@/components/recursive-chat/ContextPathViewer';
@@ -38,10 +37,10 @@ import { findNextNodeInDirection } from '@/utils/treeNavigation';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { getContextPath, getAllNodeIds } from '@/utils/keyboardUtils';
 import { loadShortcuts } from '@/store/keyboardShortcutsSlice';
-import type { KeyboardShortcut } from '@/store/keyboardShortcutsSlice';
 import { selectAllNodeIds, selectLayoutVersion, selectEdgeStyle, selectSelectedNodeId } from '@/store/recursiveChatSelectors';
 import { useThrottle } from '@/hooks/useThrottle';
 import { useNotification } from '@/ui_system/modules/notification_module';
+import { useRecursiveChatPersistence } from './recursive-chat/useRecursiveChatPersistence';
 
 const nodeTypes: NodeTypes = {
   recursiveNode: RecursiveNodeComponent,
@@ -50,6 +49,13 @@ const nodeTypes: NodeTypes = {
 
 export function RecursiveChatPage() {
   const { toast } = useNotification();
+  const {
+    loadConversations: loadConversationsFromDb,
+    loadKeyboardShortcuts: loadKeyboardShortcutsFromDb,
+    loadNodes: loadNodesFromDb,
+    updateNodeExpandedInDb,
+    deleteConversation,
+  } = useRecursiveChatPersistence();
   const dispatch = useDispatch();
   const {
     conversations,
@@ -90,7 +96,7 @@ export function RecursiveChatPage() {
 
   const loadConversationsList = async () => {
     try {
-      const convs = await invoke<RecursiveConversation[]>('get_all_recursive_conversations');
+      const convs = await loadConversationsFromDb();
       dispatch(loadConversations(convs));
     } catch (error) {
       console.error('Failed to load conversations:', error);
@@ -100,7 +106,7 @@ export function RecursiveChatPage() {
   // 加载快捷键配置
   const loadKeyboardShortcuts = async () => {
     try {
-      const shortcuts = await invoke<KeyboardShortcut[]>('get_all_keyboard_shortcuts');
+      const shortcuts = await loadKeyboardShortcutsFromDb();
       dispatch(loadShortcuts(shortcuts));
     } catch (error) {
       console.error('Failed to load keyboard shortcuts:', error);
@@ -116,9 +122,7 @@ export function RecursiveChatPage() {
 
   const loadConversationNodes = async (conversationId: number) => {
     try {
-      const nodesList = await invoke<RecursiveNode[]>('get_recursive_nodes', {
-        conversationId,
-      });
+      const nodesList = await loadNodesFromDb(conversationId);
       dispatch(loadNodes(nodesList));
     } catch (error) {
       console.error('Failed to load nodes:', error);
@@ -499,10 +503,7 @@ export function RecursiveChatPage() {
     try {
       await Promise.all(
         nodeIds.map(id =>
-          invoke('update_recursive_node_expanded', {
-            nodeId: id,
-            expanded,
-          })
+          updateNodeExpandedInDb(id, expanded)
         )
       );
     } catch (error) {
@@ -520,7 +521,7 @@ export function RecursiveChatPage() {
 
       const newExpanded = !node.expanded;
       dispatch(updateNodeExpanded({ id: selectedNodeId, expanded: newExpanded }));
-      invoke('update_recursive_node_expanded', { nodeId: selectedNodeId, expanded: newExpanded });
+      updateNodeExpandedInDb(selectedNodeId, newExpanded);
     },
 
     // 切换上下文通路展开/收起
@@ -628,9 +629,7 @@ export function RecursiveChatPage() {
     if (!conversationToDelete) return;
 
     try {
-      await invoke('delete_recursive_conversation', {
-        conversationId: conversationToDelete,
-      });
+      await deleteConversation(conversationToDelete);
 
       // 如果删除的是当前会话,清空选择
       if (conversationToDelete === currentConversationId) {

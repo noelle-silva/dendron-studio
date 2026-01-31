@@ -1,9 +1,9 @@
-import { invoke } from '@/ui_system/services/tauri';
+import { invoke, Commands } from '@/ui_system/services/tauri';
 import type { ToolPage, ToolPageData } from './aiToolTypes';
 
 export const toolPageClient = {
   async getToolPages(): Promise<ToolPage[]> {
-    const rawData = await invoke<any[]>('get_tool_pages', {});
+    const rawData = await invoke<any[]>(Commands.getToolPages, {});
     return rawData.map((item) => ({
       id: item.id,
       name: item.name,
@@ -14,14 +14,14 @@ export const toolPageClient = {
   },
 
   async createToolPage(data: ToolPageData): Promise<number> {
-    return invoke<number>('create_tool_page', {
+    return invoke<number>(Commands.createToolPage, {
       name: data.name,
       templateIds: JSON.stringify(data.template_ids),
     });
   },
 
   async updateToolPage(id: number, data: Partial<ToolPageData>): Promise<void> {
-    return invoke<void>('update_tool_page', {
+    return invoke<void>(Commands.updateToolPage, {
       id,
       name: data.name,
       templateIds: data.template_ids ? JSON.stringify(data.template_ids) : undefined,
@@ -29,6 +29,6 @@ export const toolPageClient = {
   },
 
   async deleteToolPage(id: number): Promise<void> {
-    return invoke<void>('delete_tool_page', { id });
+    return invoke<void>(Commands.deleteToolPage, { id });
   },
 };

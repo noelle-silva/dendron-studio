@@ -1,9 +1,9 @@
-import { invoke } from '@/ui_system/services/tauri';
+import { invoke, Commands } from '@/ui_system/services/tauri';
 import type { Template, TemplateData } from './aiToolTypes';
 
 export const templateClient = {
   async getTemplates(): Promise<Template[]> {
-    const rawData = await invoke<any[]>('get_prompt_templates', {});
+    const rawData = await invoke<any[]>(Commands.getPromptTemplates, {});
     return rawData.map((item) => ({
       id: item.id,
       name: item.name,
@@ -14,14 +14,14 @@ export const templateClient = {
   },
 
   async createTemplate(data: TemplateData): Promise<number> {
-    return invoke<number>('create_prompt_template', {
+    return invoke<number>(Commands.createPromptTemplate, {
       name: data.name,
       content: data.content,
     });
   },
 
   async updateTemplate(id: number, data: Partial<TemplateData>): Promise<void> {
-    return invoke<void>('update_prompt_template', {
+    return invoke<void>(Commands.updatePromptTemplate, {
       id,
       name: data.name,
       content: data.content,
@@ -29,6 +29,6 @@ export const templateClient = {
   },
 
   async deleteTemplate(id: number): Promise<void> {
-    return invoke<void>('delete_prompt_template', { id });
+    return invoke<void>(Commands.deletePromptTemplate, { id });
   },
 };

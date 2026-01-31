@@ -1,4 +1,4 @@
-import { invoke } from '@/ui_system/services/tauri';
+import { invoke, Commands } from '@/ui_system/services/tauri';
 import type { SendOptions } from './types';
 
 export async function sendMessage(
@@ -6,14 +6,14 @@ export async function sendMessage(
   message: string,
   _options?: SendOptions
 ): Promise<string> {
-  return invoke<string>('send_chat_message', {
+  return invoke<string>(Commands.sendChatMessage, {
     roleId,
     userMessage: message
   });
 }
 
 export async function getModels(providerId: number): Promise<string[]> {
-  return invoke<string[]>('get_available_models', { providerId });
+  return invoke<string[]>(Commands.getAvailableModels, { providerId });
 }
 
 /**
@@ -29,7 +29,7 @@ export async function sendConversationMessage(
   message: string,
   imagePaths?: string[]
 ): Promise<string> {
-  return invoke<string>('send_conversation_message', {
+  return invoke<string>(Commands.sendConversationMessage, {
     conversationId,
     userMessage: message,
     imagePaths: imagePaths || [],
@@ -49,7 +49,7 @@ export async function sendConversationMessageStream(
   message: string,
   imagePaths?: string[]
 ): Promise<void> {
-  return invoke('send_conversation_message_stream', {
+  return invoke(Commands.sendConversationMessageStream, {
     conversationId,
     userMessage: message,
     imagePaths: imagePaths || [],
@@ -69,7 +69,7 @@ export async function sendRecursiveNodeMessageStream(
   roleId: number,
   tempModel?: string | null
 ): Promise<void> {
-  return invoke('send_recursive_node_message_stream', {
+  return invoke(Commands.sendRecursiveNodeMessageStream, {
     nodeId,
     roleId,
     tempModel: tempModel || null,
@@ -95,7 +95,7 @@ export async function sendDirectMessage(
   temperature?: number,
   maxTokens?: number
 ): Promise<string> {
-  return invoke<string>('send_direct_message', {
+  return invoke<string>(Commands.sendDirectMessage, {
     providerId,
     model,
     systemPrompt,
@@ -124,7 +124,7 @@ export async function sendDirectMessageStream(
   temperature?: number,
   maxTokens?: number
 ): Promise<void> {
-  return invoke('send_direct_message_stream', {
+  return invoke(Commands.sendDirectMessageStream, {
     providerId,
     model,
     systemPrompt,
